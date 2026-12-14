@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { EVENT } from '../config/event'
+import { OfflineBanner } from './ConnectionBanner'
+import { ErrorBoundary } from './ErrorBoundary'
 import { AdminIcon, HomeIcon, PhotosIcon, PongIcon, TeamsIcon } from './NavIcons'
 import { Sparkle } from './Sparkle'
 
@@ -17,6 +19,7 @@ const NAV_ITEMS: NavItem[] = [
 function TopNav() {
   return (
     <header className="sticky top-0 z-40 border-b-2 border-navy bg-cream pt-[env(safe-area-inset-top)]">
+      <OfflineBanner />
       <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5" aria-label="Main">
         <Link to="/" className="flex items-center gap-2">
           <Sparkle size={18} twinkle={false} />
@@ -84,6 +87,8 @@ function BottomNav() {
 
 /** App frame: top nav (desktop), bottom tab bar (mobile), footer. */
 export function PageShell() {
+  // New page = fresh error boundary, so one broken page doesn't stick around.
+  const { pathname } = useLocation()
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -96,7 +101,9 @@ export function PageShell() {
       <TopNav />
 
       <main id="main" className="flex-1">
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       {/* Bottom padding on mobile so content clears the fixed tab bar. */}

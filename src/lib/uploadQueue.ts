@@ -41,6 +41,14 @@ export function uuid(): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+/** Resolves when the browser says it's back online (immediately if it is). */
+function waitForOnline(): Promise<void> {
+  if (!isOffline()) return Promise.resolve()
+  return new Promise((resolve) => window.addEventListener('online', () => resolve(), { once: true }))
+}
+
 /**
  * Photo upload queue, outside React (read it with useSyncExternalStore).
  * Photos are prepared one at a time (decoding 12 MP images in parallel can
@@ -186,6 +194,11 @@ export class UploadQueue {
     const thumbPath = `thumbs/${item.uuid}.jpg`
 
     for (;;) {
+      if (isOffline()) {
+        // Venue Wi-Fi dropped: wait for it instead of burning retries.
+        this.patch(item, { status: 'waiting', error: "You're offline. Waiting for a connection…" })
+        await waitForOnline()
+      }
       item.attempts++
       this.patch(item, { status: 'uploading', error: null })
       try {
