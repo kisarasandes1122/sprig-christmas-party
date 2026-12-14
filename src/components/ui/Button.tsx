@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ComponentPropsWithRef, ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router'
 
 export type ButtonVariant = 'primary' | 'secondary'
@@ -15,7 +15,7 @@ function classes({ variant = 'primary', block, className = '' }: Omit<Common, 'c
 }
 
 /** Native <button> with the poster style. Defaults to type="button". */
-export function Button({ variant, block, className, children, type = 'button', ...rest }: Common & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Button({ variant, block, className, children, type = 'button', ...rest }: Common & ComponentPropsWithRef<'button'>) {
   return (
     <button type={type} className={classes({ variant, block, className })} {...rest}>
       {children}

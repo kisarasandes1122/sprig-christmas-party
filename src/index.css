@@ -176,6 +176,38 @@
   }
 }
 
+/* Kiosk reveal confetti: flies out from the centre (see Confetti.tsx). */
+.confetti-piece {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+  animation: confetti-burst var(--dur, 1.8s) cubic-bezier(0.15, 0.7, 0.3, 1) var(--delay, 0s) forwards;
+}
+@keyframes confetti-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0deg) scale(0.6);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 12vmin)) rotate(var(--rot)) scale(1);
+  }
+}
+
+/* Reveal auto-reset progress bar. */
+@keyframes shrink-x {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Respect reduced-motion for every animation and transition. */
 @media (prefers-reduced-motion: reduce) {
   *,
