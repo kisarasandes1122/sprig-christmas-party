@@ -3,15 +3,16 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { PageShell } from './components/PageShell'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
-import PhotosPage from './pages/PhotosPage'
 
 // Data pages pull in supabase-js; load them only when visited so the home
 // page stays light.
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const TeamsPage = lazy(() => import('./pages/TeamsPage'))
 const BeerPongPage = lazy(() => import('./pages/BeerPongPage'))
+const PhotosPage = lazy(() => import('./pages/PhotosPage'))
 
-const fallback = <p className="label p-10 text-center">Loading…</p>
+// Full-height so the footer doesn't flash into view and then jump (layout shift).
+const fallback = <p className="label min-h-dvh p-10 text-center">Loading…</p>
 
 export default function App() {
   return (
@@ -35,7 +36,14 @@ export default function App() {
               </Suspense>
             }
           />
-          <Route path="photos" element={<PhotosPage />} />
+          <Route
+            path="photos"
+            element={
+              <Suspense fallback={fallback}>
+                <PhotosPage />
+              </Suspense>
+            }
+          />
           <Route
             path="admin"
             element={
