@@ -65,6 +65,23 @@ Event: Friday 18 December 2026. Last updated: 14 December 2026.
 - [ ] Spin on the actual entrance device (tablet/phone) and watch `/teams` on a second phone over mobile data
 - [ ] Do a rehearsal, then **Reset teams** in Admin before guests arrive
 
+## Phase 4A: Beer Pong
+
+### Done
+- [x] Migration 0008: circle-method schedule, match status, result validation (exactly 10, or overtime), Final generation with tie handling, public standings function
+- [x] `/beer-pong`: Now playing / Up next banner, rounds with byes, LIVE glow, live standings with leader shimmer, Final bracket card with trophy, CHAMPIONS celebration
+- [x] Admin Beer Pong tab: schedule, mark live, score steppers, edit score, Final (with finalist pickers on ties)
+- [x] `npm run test:db:beer-pong`: schedule shape, score rules, hand-checked standings, h2h, ties, Final gating
+- [x] Browser, using the local backend stand-in:
+  - schedule, live status and scores reached a second tab live
+  - steppers and the corrected score worked
+  - the public standings matched the hand-checked table exactly
+  - Final 1st vs 2nd, and the Champions screen on the public tab
+  - layout checked at 544 px and 1280 px
+
+### To check on the real project
+- [ ] Run `0008_beer_pong.sql`; generate the schedule on the day (Admin → Beer Pong)
+
 ## Notes for later phases
 - Remove the `/admin` debug card.
 - `settings` has no public read policy. If kiosk state must be public, add a narrow policy or a public function that returns only kiosk keys, never `admin_pin_hash`.

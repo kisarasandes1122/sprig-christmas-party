@@ -23,7 +23,7 @@ npm run dev
 | `npm run verify:security` | Run the Phase 1 security checks against your Supabase project  |
 | `npm test`                | Countdown/timezone and .ics unit tests                         |
 | `npm run og`              | Re-render `public/og-image.jpg` from `scripts/og/og.html`      |
-| `npm run test:db`         | Team balance simulation + concurrency test on a local Postgres |
+| `npm run test:db`         | All database tests (teams balance, concurrency, beer pong) on a local Postgres |
 | `npm run local:backend`   | Local stand-in for Supabase, for clicking through the kiosk     |
 
 ## Project layout
@@ -61,7 +61,7 @@ roster.csv                one name per line (sample placeholders)
 
 ### 2. Run the migrations
 
-**Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to `0007`), then run `supabase/seed.sql`.
+**Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to the highest number), then run `supabase/seed.sql`.
 
 **Option B, Supabase CLI:**
 
@@ -259,3 +259,45 @@ $env:VITE_SUPABASE_URL='http://127.0.0.1:54321'; $env:VITE_SUPABASE_ANON_KEY='lo
 This is a small stand-in for Supabase's REST, RPC and Realtime APIs, running on the same local Postgres and migrations, with 23 sample guests. Its admin PIN is `test-pin-1977`. Data is wiped when it stops. Open `/teams` in one tab and `/teams?mode=kiosk` in another to watch live updates.
 
 **Windows note:** if `embedded-postgres` fails with exit code `3221225734`, the project path is too long for Postgres' DLLs. Run it from a short path instead, for example a directory junction (`New-Item -ItemType Junction C:\gx -Target <project>`, then `cd C:\gx`), with `$env:NODE_OPTIONS='--preserve-symlinks --preserve-symlinks-main'`.
+
+## Phase 4A: Beer Pong (`/beer-pong`)
+
+5 teams play a round robin (10 games), then the top 2 play the Final. There are 2 tables.
+
+### Database (`supabase/migrations/0008_beer_pong.sql`)
+
+| Function | What it does |
+| --- | --- |
+| `generate_group_schedule(pin, force?)` | Builds the schedule with the circle method. A "bye" slot makes 6 slots, giving 5 rounds of 2 games on tables 1 and 2, with one team sitting out each round. It refuses if matches already exist unless `force` is set, and `force` deletes all results. |
+| `set_match_status(pin, match, status)` | Sets `scheduled`, `live` or `done`. `done` needs a score. |
+| `record_result(pin, match, a, b, overtime?)` | Saves the result and marks the match done. Score = cups made. The winner must have exactly 10 and the loser 0 to 9. With `overtime` the winner can have more than 10. Ties are rejected. Also used to correct a mistaken score. |
+| `generate_final(pin, force?, team_a?, team_b?)` | Only works when all group games are done. Creates the Final on table 1 from the top 2. If a tie means the top 2 can't be decided, it returns `needs_decision` and the admin picks the finalists from the tied teams (a team clearly in 1st can't be left out). |
+| `beer_pong_standings()` | Public. Played, wins, losses, cups for and against, cup difference, rank and `tied`. Ranks by wins, then cup difference, then head-to-head (two-way ties only), then cups for. Teams still level share a rank, and `tied` marks them. |
+
+Group standings only count finished group games. The Final doesn't change them.
+
+### Pages
+
+- **Public page:**
+  - A "Now playing / Up next" banner, readable on a projector.
+  - Rounds with match cards. Each shows the table, an Upcoming, pulsing LIVE or Final score chip, and the round's bye.
+  - The live standings table. The leader's row has a slow shimmer, and tied teams fighting for a Final spot show "Tie: admin decides".
+  - The Final as a bracket card with a chrome trophy.
+  - When the Final is recorded, a full-screen **CHAMPIONS 🏆** screen appears with confetti and the team's members. It shows once per device per result, and tapping or Esc closes it.
+- **Admin page** (`/admin#beer-pong`):
+  - Generate or regenerate the schedule, with a confirm dialog.
+  - Mark a match live or move it back to upcoming.
+  - Enter or edit a score with big − / + buttons and a "Won (10)" shortcut. The form checks the same rules as the database before saving.
+  - Generate or recreate the Final, with finalist pickers when there's a tie.
+- Updates arrive live through Realtime on `matches`. Each change reloads the small dataset, so the standings always match the database.
+
+### Tests
+
+`npm run test:db:beer-pong` runs against the real migrations on a local Postgres. It checks:
+- the schedule: exactly 10 distinct pairings, 2 per round on tables 1 and 2, 4 games and 1 bye per team, and no overwriting without `force`;
+- score rules: ties, wrong winning scores and negative scores are rejected, and overtime is accepted with the flag;
+- a **hand-checked set of results** (written out at the top of the test) gives exactly the expected table: 1st Kaush +17, 2nd Sajith +3, 3rd Lihini +1, 4th Chris −7, 5th Salmi −14;
+- the Final is refused until every group game is done, and then it's 1st vs 2nd;
+- editing a score recalculates the standings, and a two-way tie is broken by head-to-head before cups for;
+- a five-way deadlock and a three-way tie for 2nd both require the admin to pick the finalists;
+- a wrong PIN and direct table writes are rejected.
