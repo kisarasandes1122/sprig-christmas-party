@@ -3,7 +3,12 @@
  * uses, backed by a throwaway real Postgres with our migrations:
  *   - REST: GET /rest/v1/<table>?select=*&order=col.asc&col=eq.value
  *           POST /rest/v1/rpc/<function>   (run as the anon role, like prod)
- *   - Realtime: postgres_changes for attendees, matches and photos over WebSocket
+ *           HEAD with Prefer: count=exact, filters eq/lt/gt/in, limit/offset
+ *           POST /rest/v1/photos   (insert, as anon, so RLS applies)
+ *   - Storage: POST /storage/v1/object/party-photos/<name> (raw body, RLS via
+ *           storage.objects), GET /storage/v1/object/public/party-photos/<name>
+ *   - Realtime: postgres_changes for attendees, matches and photos, plus
+ *           broadcast relay, over WebSocket
  *
  * Lets you click through the kiosk / live teams page without a Supabase
  * project. Run it, then start Vite pointed at it:
@@ -12,10 +17,16 @@
  *   $env:VITE_SUPABASE_URL='http://127.0.0.1:54321'; $env:VITE_SUPABASE_ANON_KEY='local'; npm run dev
  *
  * Admin PIN for this local database: test-pin-1977. Data is wiped on exit.
- * Test hook: POST /__test/drop-next-assign?times=N makes the next N assign_team
- * calls run but drop their HTTP response (simulates losing the network mid-spin).
+ * Test hooks:
+ *   POST /__test/drop-next-assign?times=N  next N assign_team calls run but drop
+ *        their HTTP response (simulates losing the network mid-spin)
+ *   POST /__test/fail-uploads?times=N       next N storage uploads answer 503
+ *   POST /__test/upload-delay?ms=N          slow every upload down (see progress)
+ *   GET  /__test/fixtures/<file>            serves files from $LOCAL_FIXTURES_DIR
  */
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { basename, join } from 'node:path'
 import type pg from 'pg'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { startTestDb, TEST_PIN } from './harness'
@@ -56,6 +67,10 @@ await db.admin.query(`
 await db.admin.query('listen local_rt')
 
 let dropAssigns = 0
+let failUploads = 0
+let uploadDelay = 0
+const objects = new Map<string, { body: Buffer; type: string }>()
+const FIXTURES = process.env.LOCAL_FIXTURES_DIR
 
 /* REST -------------------------------------------------------------------- */
 
@@ -68,16 +83,39 @@ function pgError(res: ServerResponse, e: { code?: string; message: string; detai
   send(res, e.code === '28P01' ? 403 : 400, { code: e.code ?? null, message: e.message, details: e.detail ?? null, hint: e.hint ?? null })
 }
 
+async function readRaw(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks)
+}
+
 async function readBody(req: IncomingMessage): Promise<unknown> {
-  let raw = ''
-  for await (const chunk of req) raw += chunk
+  const raw = (await readRaw(req)).toString('utf8')
   return raw ? JSON.parse(raw) : {}
+}
+
+/** PostgREST-style filter value -> SQL condition (params appended). */
+function filterSql(col: string, v: string, params: unknown[]): string | null {
+  const op = v.slice(0, v.indexOf('.'))
+  const val = v.slice(v.indexOf('.') + 1)
+  const ops: Record<string, string> = { eq: '=', lt: '<', gt: '>', lte: '<=', gte: '>=', neq: '<>' }
+  if (op in ops) {
+    params.push(val)
+    return op === 'eq' || op === 'neq' ? `${col}::text ${ops[op]} $${params.length}` : `${col} ${ops[op]} $${params.length}`
+  }
+  if (op === 'in') {
+    const list = val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''))
+    params.push(list)
+    return `${col}::text = any($${params.length})`
+  }
+  return null
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('access-control-allow-origin', '*')
   res.setHeader('access-control-allow-headers', '*')
-  res.setHeader('access-control-allow-methods', 'GET,POST,PATCH,DELETE,OPTIONS')
+  res.setHeader('access-control-allow-methods', 'GET,HEAD,POST,PATCH,DELETE,OPTIONS')
+  res.setHeader('access-control-expose-headers', 'content-range')
   if (req.method === 'OPTIONS') return void res.writeHead(204).end()
 
   const url = new URL(req.url ?? '/', 'http://local')
@@ -85,6 +123,57 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     // ?times=2 also drops the browser's automatic retry, so the app sees a network error.
     dropAssigns = Number(url.searchParams.get('times') ?? 1)
     return send(res, 200, { ok: true, times: dropAssigns })
+  }
+
+  if (req.method === 'POST' && url.pathname === '/__test/fail-uploads') {
+    failUploads = Number(url.searchParams.get('times') ?? 1)
+    return send(res, 200, { ok: true, times: failUploads })
+  }
+  if (req.method === 'POST' && url.pathname === '/__test/upload-delay') {
+    uploadDelay = Number(url.searchParams.get('ms') ?? 0)
+    return send(res, 200, { ok: true, ms: uploadDelay })
+  }
+  if (req.method === 'GET' && url.pathname.startsWith('/__test/fixtures/') && FIXTURES) {
+    try {
+      const file = basename(decodeURIComponent(url.pathname.slice('/__test/fixtures/'.length)))
+      res.writeHead(200, { 'content-type': 'application/octet-stream' })
+      return void res.end(readFileSync(join(FIXTURES, file)))
+    } catch {
+      return send(res, 404, { message: 'no such fixture' })
+    }
+  }
+
+  const pub = url.pathname.match(/^\/storage\/v1\/object\/public\/(.+)$/)
+  if (pub && req.method === 'GET') {
+    const obj = objects.get(decodeURIComponent(pub[1]))
+    if (!obj) return send(res, 404, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+    res.writeHead(200, { 'content-type': obj.type, 'content-length': obj.body.length, 'cache-control': 'public, max-age=31536000' })
+    return void res.end(obj.body)
+  }
+  const upload = url.pathname.match(/^\/storage\/v1\/object\/([a-z0-9-]+)\/(.+)$/)
+  if (upload && req.method === 'POST') {
+    const [, bucket, name] = upload
+    const body = await readRaw(req)
+    if (uploadDelay) await new Promise((r) => setTimeout(r, uploadDelay))
+    if (failUploads > 0) {
+      failUploads--
+      console.log('[test] failing an upload with 503')
+      return send(res, 503, { statusCode: '503', error: 'Service Unavailable', message: 'test failure' })
+    }
+    const type = String(req.headers['content-type'] ?? '').split(';')[0]
+    const { rows: [b] } = await db.admin.query('select file_size_limit, allowed_mime_types from storage.buckets where id = $1', [bucket])
+    if (!b) return send(res, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' })
+    if (body.length > Number(b.file_size_limit)) return send(res, 400, { statusCode: '413', error: 'Payload too large', message: 'The object exceeded the maximum allowed size' })
+    if (b.allowed_mime_types && !b.allowed_mime_types.includes(type)) return send(res, 400, { statusCode: '415', error: 'invalid_mime_type', message: `mime type ${type} is not supported` })
+    try {
+      await anon.query("insert into storage.objects (bucket_id, name, metadata) values ($1, $2, jsonb_build_object('size', $3::bigint, 'mimetype', $4::text))", [bucket, name, body.length, type])
+    } catch (e) {
+      const err = e as { code?: string; message: string }
+      if (err.code === '23505') return send(res, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' })
+      return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' })
+    }
+    objects.set(`${bucket}/${name}`, { body, type })
+    return send(res, 200, { Key: `${bucket}/${name}` })
   }
 
   const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)
@@ -111,25 +200,55 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   const table = url.pathname.match(/^\/rest\/v1\/([a-z_]+)$/)?.[1]
-  if (table && TABLES.has(table) && req.method === 'GET') {
+  if (table === 'photos' && req.method === 'POST') {
+    const body = (await readBody(req)) as Record<string, unknown> | Record<string, unknown>[]
+    const rowsIn = Array.isArray(body) ? body : [body]
+    const out: unknown[] = []
+    try {
+      for (const row of rowsIn) {
+        const cols = Object.keys(row).filter((k) => IDENT.test(k))
+        const { rows } = await anon.query(
+          `insert into public.photos (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')}) returning *`,
+          cols.map((k) => row[k]),
+        )
+        out.push(rows[0])
+      }
+    } catch (e) {
+      return pgError(res, e as never)
+    }
+    if (!String(req.headers.prefer ?? '').includes('return=representation')) return void res.writeHead(201).end()
+    return send(res, 201, out)
+  }
+  if (table && TABLES.has(table) && (req.method === 'GET' || req.method === 'HEAD')) {
     const where: string[] = []
     const params: unknown[] = []
     let order = ''
+    let limit = ''
     for (const [k, v] of url.searchParams) {
       if (k === 'select') continue
+      if (k === 'limit' || k === 'offset') {
+        limit += ` ${k} ${Math.max(0, Number(v) | 0)}`
+        continue
+      }
       if (k === 'order') {
         order = ' order by ' + v.split(',').map((part) => {
           const [col, dir] = part.split('.')
           if (!IDENT.test(col)) throw new Error('bad order')
           return `${col} ${dir === 'desc' ? 'desc' : 'asc'}`
         }).join(', ')
-      } else if (IDENT.test(k) && v.startsWith('eq.')) {
-        params.push(v.slice(3))
-        where.push(`${k}::text = $${params.length}`)
+      } else if (IDENT.test(k)) {
+        const cond = filterSql(k, v, params)
+        if (cond) where.push(cond)
       }
     }
     try {
-      const { rows } = await anon.query(`select * from public.${table}${where.length ? ' where ' + where.join(' and ') : ''}${order}`, params)
+      const whereSql = where.length ? ' where ' + where.join(' and ') : ''
+      if (String(req.headers.prefer ?? '').includes('count=exact')) {
+        const { rows: [{ n }] } = await anon.query(`select count(*)::int as n from public.${table}${whereSql}`, params)
+        res.setHeader('content-range', `*/${n}`)
+        if (req.method === 'HEAD') return void res.writeHead(200).end()
+      }
+      const { rows } = await anon.query(`select * from public.${table}${whereSql}${order}${limit}`, params)
       if ((req.headers.accept ?? '').includes('vnd.pgrst.object')) {
         return rows.length === 1 ? send(res, 200, rows[0]) : send(res, 406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: null, hint: null })
       }
@@ -147,7 +266,27 @@ const server = createServer((req, res) => {
 
 /* Realtime (Phoenix protocol, vsn 2.0.0 JSON arrays) ------------------------ */
 
-type Sub = { ws: WebSocket; topic: string; joinRef: string; bindings: { id: number; event: string; table?: string }[] }
+/**
+ * realtime-js sends user broadcasts as a binary frame (kind 3 = userBroadcastPush):
+ * kind, joinRef len, ref len, topic len, event len, metadata len, encoding (1 = JSON),
+ * then those strings, then the payload. Returned in the JSON message shape.
+ */
+function decodeBinaryPush(buf: Buffer): [string | null, string | null, string, string, Record<string, unknown>] {
+  if (buf[0] !== 3) throw new Error(`unsupported binary kind ${buf[0]}`)
+  const [joinLen, refLen, topicLen, eventLen, metaLen, encoding] = [buf[1], buf[2], buf[3], buf[4], buf[5], buf[6]]
+  let o = 7
+  const take = (n: number) => buf.subarray(o, (o += n)).toString('utf8')
+  const joinRef = take(joinLen)
+  const ref = take(refLen)
+  const topic = take(topicLen)
+  const event = take(eventLen)
+  take(metaLen)
+  const rest = buf.subarray(o)
+  const payload = encoding === 1 ? JSON.parse(rest.toString('utf8') || '{}') : {}
+  return [joinRef || null, ref || null, topic, 'broadcast', { type: 'broadcast', event, payload }]
+}
+
+type Sub = { ws: WebSocket; topic: string; joinRef: string | null; bindings: { id: number; event: string; table?: string }[] }
 const subs = new Set<Sub>()
 let bindingId = 1
 const wss = new WebSocketServer({ noServer: true })
@@ -155,8 +294,15 @@ const wss = new WebSocketServer({ noServer: true })
 server.on('upgrade', (req, socket, head) => {
   if (!req.url?.startsWith('/realtime/v1/websocket')) return socket.destroy()
   wss.handleUpgrade(req, socket, head, (ws) => {
-    ws.on('message', (raw) => {
-      const [joinRef, ref, topic, event, payload] = JSON.parse(String(raw)) as [string, string, string, string, Record<string, unknown>]
+    ws.on('message', (raw, isBinary) => {
+      let msg: [string | null, string | null, string, string, Record<string, unknown>]
+      try {
+        msg = isBinary ? decodeBinaryPush(raw as Buffer) : JSON.parse(String(raw))
+      } catch (e) {
+        console.log('[realtime] ignoring a frame it could not read:', (e as Error).message)
+        return
+      }
+      const [joinRef, ref, topic, event, payload] = msg
       const reply = (response: object = {}) => ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response }]))
       if (event === 'heartbeat') return reply()
       if (event === 'phx_join') {
@@ -168,6 +314,13 @@ server.on('upgrade', (req, socket, head) => {
       if (event === 'phx_leave') {
         for (const s of subs) if (s.ws === ws && s.topic === topic) subs.delete(s)
         return reply()
+      }
+      if (event === 'broadcast') {
+        for (const s of subs) {
+          if (s.topic === topic && s.ws !== ws) s.ws.send(JSON.stringify([null, null, topic, 'broadcast', payload]))
+        }
+        if (ref) reply()
+        return
       }
       if (event === 'access_token') return
     })
