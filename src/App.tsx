@@ -5,10 +5,13 @@ import BeerPongPage from './pages/BeerPongPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
 import PhotosPage from './pages/PhotosPage'
-import TeamsPage from './pages/TeamsPage'
 
-// Admin pulls in supabase-js; load it only when visited.
+// Data pages pull in supabase-js; load them only when visited so the home
+// page stays light.
 const AdminPage = lazy(() => import('./pages/AdminPage'))
+const TeamsPage = lazy(() => import('./pages/TeamsPage'))
+
+const fallback = <p className="label p-10 text-center">Loading…</p>
 
 export default function App() {
   return (
@@ -16,13 +19,20 @@ export default function App() {
       <Routes>
         <Route element={<PageShell />}>
           <Route index element={<HomePage />} />
-          <Route path="teams" element={<TeamsPage />} />
+          <Route
+            path="teams"
+            element={
+              <Suspense fallback={fallback}>
+                <TeamsPage />
+              </Suspense>
+            }
+          />
           <Route path="beer-pong" element={<BeerPongPage />} />
           <Route path="photos" element={<PhotosPage />} />
           <Route
             path="admin"
             element={
-              <Suspense fallback={<p className="label p-10 text-center">Loading…</p>}>
+              <Suspense fallback={fallback}>
                 <AdminPage />
               </Suspense>
             }

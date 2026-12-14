@@ -1,10 +1,18 @@
-import { ComingSoon, PageHeader } from '../components/PageHeader'
+import { lazy, Suspense } from 'react'
+import { useSearchParams } from 'react-router'
+import PublicTeamsView from './teams/PublicTeamsView'
+
+// The kiosk (wheel, confetti, sounds) is only needed on the entrance device.
+const KioskView = lazy(() => import('./teams/KioskView'))
 
 export default function TeamsPage() {
-  return (
-    <>
-      <PageHeader eyebrow="Five crews, one dance floor" title="Teams" />
-      <ComingSoon>Find your name and your team here on the day. Five crews, led by five fearless leaders.</ComingSoon>
-    </>
-  )
+  const [params] = useSearchParams()
+  if (params.get('mode') === 'kiosk') {
+    return (
+      <Suspense fallback={<p className="label p-10 text-center text-navy/70">Loading kiosk…</p>}>
+        <KioskView />
+      </Suspense>
+    )
+  }
+  return <PublicTeamsView />
 }
