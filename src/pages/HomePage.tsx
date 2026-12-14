@@ -8,7 +8,7 @@ function Hero() {
   return (
     <section className="relative isolate overflow-hidden px-5 pt-6 pb-14 sm:pt-10 sm:pb-20">
       <div className="blue-glow absolute top-0 left-1/2 -z-10 h-[520px] w-[520px] -translate-x-1/2 sm:h-[760px] sm:w-[760px]" />
-      <SparkleField />
+      <SparkleField className="-z-10" />
 
       <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
         <DiscoBall size={170} className="animate-float sm:hidden" />
