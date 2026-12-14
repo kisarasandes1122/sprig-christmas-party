@@ -10,13 +10,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { anonClient, getAdminPin } from './lib/env'
-
-export function parseRoster(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(/^"(.*)"$/, '$1').trim()) // one name per line; optional quotes
-    .filter((name, i) => name.length > 0 && !(i === 0 && name.toLowerCase() === 'name')) // optional header
-}
+import { parseRoster } from './lib/roster'
 
 async function main() {
   const file = process.argv[2] ?? 'roster.csv'

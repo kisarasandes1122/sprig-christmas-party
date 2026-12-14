@@ -4,11 +4,12 @@
  *
  *   npm run verify:security        # asks for the admin PIN
  *
- * Side effect: leaves one tiny test JPEG in party-photos/originals/ (anon can't
- * delete it, which is the point). It isn't linked from the photos table, so
- * it never shows on the site. Delete it from the dashboard if you like.
+ * Side effects (all tiny, all removed by `npm run reset:event`): one unlinked
+ * test JPEG (anon can't delete it, which is the point) and one HIDDEN test
+ * photo, used to prove hidden photos never reach the public.
  */
 import { randomUUID } from 'node:crypto'
+import { ADMIN_FUNCTIONS, isPinError } from './lib/adminFunctions'
 import { anonClient, getAdminPin, untypedAnonClient } from './lib/env'
 
 const BUCKET = 'party-photos'
@@ -46,6 +47,31 @@ async function main() {
     check(`anon cannot INSERT into ${table}`, !!res.error, res.error?.message ?? 'insert succeeded!')
   }
 
+  for (const [table, row] of [
+    ['settings', { key: 'admin_pin_hash', value: 'x' }],
+    ['photos', { path: 'originals/x.jpg', thumb_path: 'thumbs/x.jpg' }],
+  ] as const) {
+    const res = await raw.from(table).upsert(row)
+    check(`anon cannot upsert into ${table}`, !!res.error, res.error?.message ?? 'upsert succeeded!')
+  }
+  // Real columns and filters, so a pass means "refused", not "malformed request".
+  const updates = [
+    ['attendees', { name: 'Hacked' }, 'name'],
+    ['matches', { score_a: 99 }, 'id'],
+    ['photos', { hidden: false }, 'id'],
+    ['settings', { value: 'x' }, 'key'],
+  ] as const
+  for (const [table, patch, col] of updates) {
+    const u = await raw.from(table).update(patch).not(col, 'is', null).select()
+    check(`anon cannot UPDATE ${table}`, (!!u.error && u.status !== 400) || u.data?.length === 0, u.error?.message ?? `${u.data?.length} rows changed`)
+  }
+  for (const [table, col] of [['teams', 'id'], ['matches', 'id'], ['photos', 'id'], ['settings', 'key']] as const) {
+    const d = await raw.from(table).delete().not(col, 'is', null).select()
+    check(`anon cannot DELETE ${table}`, (!!d.error && d.status !== 400) || d.data?.length === 0, d.error?.message ?? `${d.data?.length} rows deleted`)
+  }
+  const view = await raw.from('team_counts').insert({ team_id: 1, member_count: 99 })
+  check('anon cannot write to the team_counts view', !!view.error, view.error?.message)
+
   const upd = await raw.from('teams').update({ name: 'Hacked' }).eq('id', 1).select()
   check('anon cannot UPDATE teams', !!upd.error || upd.data?.length === 0, upd.error?.message ?? `${upd.data?.length} rows changed`)
 
@@ -73,8 +99,17 @@ async function main() {
   const direct = await raw.rpc('require_admin', { pin })
   check('require_admin is not callable from the browser', !!direct.error)
 
-  const badImport = await db.rpc('admin_import_attendees', { pin: `${pin}-wrong`, names: ['Should Not Exist'] })
-  check('admin_import_attendees rejects a wrong PIN', !!badImport.error, badImport.error?.message)
+  for (const f of ADMIN_FUNCTIONS) {
+    const bad: string[] = []
+    for (const p of [`${pin}-wrong`, '', null]) {
+      const r = await raw.rpc(f.name, { [f.pinArg]: p, ...f.args })
+      if (!isPinError(r.error)) bad.push(`${JSON.stringify(p)} -> ${r.error?.message ?? 'succeeded!'}`)
+    }
+    check(`${f.name} rejects a wrong, empty and missing PIN`, bad.length === 0, bad.join('; '))
+  }
+
+  const hugePin = await db.rpc('verify_admin_pin', { pin: 'x'.repeat(200_000) })
+  check('a 200 KB PIN is refused without work', hugePin.data === false || !!hugePin.error, hugePin.error?.message ?? String(hugePin.data))
 
   console.log('\n-- Storage --')
   const name = `originals/${randomUUID()}.jpg`
@@ -86,8 +121,8 @@ async function main() {
 
   if (!up.error) {
     await db.storage.from(BUCKET).remove([name])
-    const still = await db.storage.from(BUCKET).list('full', { search: name.slice(5) })
-    check('anon cannot delete it', !still.error && (still.data?.length ?? 0) === 1, still.error?.message ?? `${still.data?.length} found after delete`)
+    const still = await fetch(db.storage.from(BUCKET).getPublicUrl(name).data.publicUrl)
+    check('anon cannot delete it', still.ok, `HTTP ${still.status} after delete`)
 
     const over = await db.storage.from(BUCKET).upload(name, new Blob([TINY_JPEG], { type: 'image/jpeg' }), {
       contentType: 'image/jpeg',
@@ -95,6 +130,24 @@ async function main() {
     })
     check('anon cannot overwrite it', !!over.error, over.error?.message)
   }
+
+  const justOver = await db.storage
+    .from(BUCKET)
+    .upload(`originals/${randomUUID()}.jpg`, new Blob([new Uint8Array(5 * 1024 * 1024 + 1024)], { type: 'image/jpeg' }), {
+      contentType: 'image/jpeg',
+      upsert: false,
+    })
+  check('5 MB + 1 KB upload is rejected', !!justOver.error, justOver.error?.message)
+
+  const png = await db.storage
+    .from(BUCKET)
+    .upload(`originals/${randomUUID()}.jpg`, new Blob([TINY_JPEG], { type: 'image/png' }), { contentType: 'image/png' })
+  check('only JPEG is accepted (PNG rejected)', !!png.error, png.error?.message)
+
+  const exe = await db.storage
+    .from(BUCKET)
+    .upload(`originals/${randomUUID()}.jpg`, new Blob(['MZ'], { type: 'application/octet-stream' }), { contentType: 'application/octet-stream' })
+  check('a binary file is rejected', !!exe.error, exe.error?.message)
 
   const big = await db.storage
     .from(BUCKET)
@@ -113,6 +166,25 @@ async function main() {
     .from(BUCKET)
     .upload(`random/${randomUUID()}.jpg`, new Blob([TINY_JPEG], { type: 'image/jpeg' }), { contentType: 'image/jpeg' })
   check('upload outside originals/ or thumbs/ is rejected', !!badName.error, badName.error?.message)
+
+  console.log('\n-- Hidden photos --')
+  const hid = randomUUID()
+  const putTiny = (n: string) => db.storage.from(BUCKET).upload(n, new Blob([TINY_JPEG], { type: 'image/jpeg' }), { contentType: 'image/jpeg', upsert: false })
+  const [o, t] = await Promise.all([putTiny(`originals/${hid}.jpg`), putTiny(`thumbs/${hid}.jpg`)])
+  const ins = await db.from('photos').insert({ path: `originals/${hid}.jpg`, thumb_path: `thumbs/${hid}.jpg`, uploader_name: '<b>Security check</b>', width: 1, height: 1 })
+  check('a test photo can be added the public way', !o.error && !t.error && !ins.error, o.error?.message ?? t.error?.message ?? ins.error?.message)
+  const mine = (await db.rpc('admin_list_photos', { p_pin: pin })).data?.find((p) => p.path === `originals/${hid}.jpg`)
+  check('uploader name was cleaned of HTML', mine?.uploader_name === 'Security check', String(mine?.uploader_name))
+  if (mine) {
+    const h = await db.rpc('set_photo_hidden', { p_pin: pin, p_photo_id: mine.id, p_hidden: true })
+    check('admin can hide it', !h.error, h.error?.message)
+    const byId = await raw.from('photos').select('*').eq('id', mine.id)
+    const byPath = await raw.from('photos').select('*').eq('path', `originals/${hid}.jpg`)
+    const all = await raw.from('photos').select('id').limit(10000)
+    check('hidden photo is not returned to the public (by id, by path, in the list)', byId.data?.length === 0 && byPath.data?.length === 0 && !all.data?.some((p) => p.id === mine.id))
+    const gone = await db.storage.from(BUCKET).remove([`originals/${hid}.jpg`])
+    check('its file cannot be deleted by the public', (gone.data?.length ?? 0) === 0, gone.error?.message)
+  }
 
   console.log(`\n${failures === 0 ? 'All checks passed.' : `${failures} check(s) FAILED.`}`)
   process.exit(failures === 0 ? 0 : 1)

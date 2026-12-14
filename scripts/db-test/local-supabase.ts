@@ -6,7 +6,8 @@
  *           HEAD with Prefer: count=exact, filters eq/lt/gt/in, limit/offset
  *           POST /rest/v1/photos   (insert, as anon, so RLS applies)
  *   - Storage: POST /storage/v1/object/party-photos/<name> (raw body, RLS via
- *           storage.objects), GET /storage/v1/object/public/party-photos/<name>
+ *           storage.objects), GET /storage/v1/object/public/party-photos/<name>,
+ *           DELETE /storage/v1/object/party-photos {prefixes} (remove, RLS applies)
  *   - Realtime: postgres_changes for attendees, matches and photos, plus
  *           broadcast relay, over WebSocket
  *
@@ -44,7 +45,10 @@ const SAMPLE_GUESTS = [
 ]
 
 const db = await startTestDb(PORT + 7)
-const anon: pg.Client = await db.anonClient()
+// Several anon connections, so simultaneous requests really run in parallel (load tests).
+const anonConns: pg.Client[] = await Promise.all(Array.from({ length: 8 }, () => db.anonClient()))
+let nextConn = 0
+const anon = { query: (sql: string, params?: unknown[]) => anonConns[nextConn++ % anonConns.length].query(sql, params) }
 await anon.query('select public.admin_import_attendees($1, $2)', [TEST_PIN, SAMPLE_GUESTS])
 
 // Change feed: trigger -> NOTIFY -> websocket clients.
@@ -113,7 +117,8 @@ function filterSql(col: string, v: string, params: unknown[]): string | null {
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('access-control-allow-origin', '*')
-  res.setHeader('access-control-allow-headers', '*')
+  // Explicit list, like real Supabase: browsers don't let '*' cover Authorization.
+  res.setHeader('access-control-allow-headers', 'authorization, apikey, content-type, x-client-info, x-upsert, cache-control, prefer, range, accept-profile, content-profile, x-supabase-api-version')
   res.setHeader('access-control-allow-methods', 'GET,HEAD,POST,PATCH,DELETE,OPTIONS')
   res.setHeader('access-control-expose-headers', 'content-range')
   if (req.method === 'OPTIONS') return void res.writeHead(204).end()
@@ -153,14 +158,35 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const upload = url.pathname.match(/^\/storage\/v1\/object\/([a-z0-9-]+)\/(.+)$/)
   if (upload && req.method === 'POST') {
     const [, bucket, name] = upload
-    const body = await readRaw(req)
+    const rawBody = await readRaw(req)
     if (uploadDelay) await new Promise((r) => setTimeout(r, uploadDelay))
     if (failUploads > 0) {
       failUploads--
       console.log('[test] failing an upload with 503')
       return send(res, 503, { statusCode: '503', error: 'Service Unavailable', message: 'test failure' })
     }
-    const type = String(req.headers['content-type'] ?? '').split(';')[0]
+    let type = String(req.headers['content-type'] ?? '').split(';')[0]
+    let body = rawBody
+    // supabase-js sends Blobs as multipart/form-data: take the part that carries a file.
+    const boundary = String(req.headers['content-type'] ?? '').match(/boundary=(?:"([^"]+)"|([^;]+))/)
+    if (type === 'multipart/form-data' && boundary) {
+      const sep = Buffer.from(`--${boundary[1] ?? boundary[2]}`)
+      let at = rawBody.indexOf(sep)
+      while (at !== -1) {
+        const next = rawBody.indexOf(sep, at + sep.length)
+        if (next === -1) break
+        const part = rawBody.subarray(at + sep.length + 2, next - 2) // skip CRLF after sep, before next
+        const headEnd = part.indexOf('\r\n\r\n')
+        const head = part.subarray(0, headEnd).toString('utf8')
+        const ct = head.match(/content-type:\s*([^\r\n;]+)/i)
+        if (ct) {
+          type = ct[1].trim()
+          body = part.subarray(headEnd + 4)
+          break
+        }
+        at = next
+      }
+    }
     const { rows: [b] } = await db.admin.query('select file_size_limit, allowed_mime_types from storage.buckets where id = $1', [bucket])
     if (!b) return send(res, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' })
     if (body.length > Number(b.file_size_limit)) return send(res, 400, { statusCode: '413', error: 'Payload too large', message: 'The object exceeded the maximum allowed size' })
@@ -174,6 +200,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     objects.set(`${bucket}/${name}`, { body, type })
     return send(res, 200, { Key: `${bucket}/${name}` })
+  }
+
+  // Storage remove(): DELETE /storage/v1/object/<bucket> {prefixes: [...]}, under RLS like the real API.
+  const removeAt = url.pathname.match(/^\/storage\/v1\/object\/([a-z0-9-]+)\/?$/)
+  if (removeAt && req.method === 'DELETE') {
+    const bucket = removeAt[1]
+    const { prefixes } = (await readBody(req)) as { prefixes?: string[] }
+    const { rows } = await anon.query(
+      'delete from storage.objects where bucket_id = $1 and name = any($2) returning name, bucket_id',
+      [bucket, prefixes ?? []],
+    )
+    for (const r of rows) objects.delete(`${bucket}/${r.name}`)
+    return send(res, 200, rows)
   }
 
   const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)
