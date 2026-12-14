@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
 import { Countdown } from '../components/Countdown'
 import { DiscoBall } from '../components/DiscoBall'
-import { Sparkle, SparkleField } from '../components/Sparkle'
+import { SparkleField } from '../components/Sparkle'
+import { ButtonExternal } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
 import { EVENT, formatEventDate, formatEventTimeRange, googleCalendarUrl } from '../config/event'
 
 function Hero() {
@@ -34,16 +35,6 @@ function Hero() {
   )
 }
 
-function DetailCard({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <article className="card relative">
-      <Sparkle size={22} color="electric" className="absolute -top-3 -right-3" twinkle={false} />
-      <h2 className="label text-electric">{label}</h2>
-      <div className="mt-3">{children}</div>
-    </article>
-  )
-}
-
 function Details() {
   return (
     <section aria-labelledby="details-heading" className="mirror-grid relative px-5 py-14 sm:py-20">
@@ -53,32 +44,27 @@ function Details() {
         </h2>
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
-          <DetailCard label="When">
+          <Card label="When" sparkle>
             <p className="font-display text-2xl font-black italic">{formatEventDate()}</p>
             <p className="mt-1 font-semibold">{formatEventTimeRange()}</p>
             <p className="mt-1 text-sm text-navy/70">Sri Lanka time (UTC+5:30)</p>
-            <a className="btn-secondary mt-5 w-full" href={googleCalendarUrl()} target="_blank" rel="noopener noreferrer">
+            <ButtonExternal variant="secondary" block className="mt-5" href={googleCalendarUrl()}>
               Add to calendar
-            </a>
-          </DetailCard>
+            </ButtonExternal>
+          </Card>
 
-          <DetailCard label="Where">
+          <Card label="Where" sparkle>
             <p className="font-display text-2xl font-black italic">{EVENT.venue.name}</p>
             <p className="mt-1 font-semibold">{EVENT.venue.city}</p>
-            <a
-              className="btn-primary mt-5 w-full"
-              href={EVENT.venue.mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <ButtonExternal block className="mt-5" href={EVENT.venue.mapsUrl}>
               Open in Maps
-            </a>
-          </DetailCard>
+            </ButtonExternal>
+          </Card>
 
-          <DetailCard label="Dress code">
+          <Card label="Dress code" sparkle>
             <p className="font-display text-2xl font-black italic">Full 70s Disco</p>
             <p className="mt-2 leading-relaxed">{EVENT.dressCode}</p>
-          </DetailCard>
+          </Card>
         </div>
       </div>
     </section>
