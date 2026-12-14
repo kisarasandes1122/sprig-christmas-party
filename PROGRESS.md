@@ -23,6 +23,26 @@ Event: Friday 18 December 2026. Last updated: 14 December 2026.
 - [ ] Import the real roster
 - [ ] Deploy to Netlify or Cloudflare Pages with env vars; check all 5 routes on phone + laptop and the `/admin` debug card
 
+## Phase 2: Home page
+
+### Done
+- [x] Hero: canvas disco ball (lit tiles, float, glow, sparkles) and poster title layout (pills, chrome GROOVY, script Christmas!)
+- [x] Countdown with before, live and after states; `?now=` override (Colombo time by default)
+- [x] Detail strip, welcome + dress code card with icons, venue map (mounted on scroll) + Maps/directions buttons
+- [x] .ics generated client-side (TZID Asia/Colombo + VTIMEZONE); static copy for iOS; Google Calendar link
+- [x] Explore cards, sign-off with sparkle divider
+- [x] Title, meta description, OG/Twitter tags, generated OG image (`npm run og`)
+- [x] Self-hosted, preloaded fonts; robots.txt; cache headers for fonts/assets; text/calendar header for .ics
+- [x] Tests: `npm test` passes with the clock set to UTC, Los Angeles (UTC-8), Tokyo and Kiritimati (UTC+14)
+- [x] .ics parsed by ical.js: 10:00 to 16:00 Asia/Colombo = 04:30 to 10:30 UTC, also with a Los Angeles machine clock
+- [x] Browser: all three countdown states via `?now=`, live tick from 09:59:57 into "party is ON"; layouts checked at 360, 1280 and 1920 px
+- [x] Lighthouse mobile (production build, 4 runs): performance 94 to 99, accessibility 100, best practices 100, SEO 100, CLS 0
+
+### To check on real devices (can't be done here)
+- [ ] Open the .ics in Apple Calendar (iPhone + Mac) and import it into Google Calendar
+- [ ] Share the deployed link in WhatsApp and Slack to confirm the preview card (needs `VITE_SITE_URL` / Netlify `URL`)
+- [ ] Confirm `VENUE_ADDRESS` finds the right place (the map search currently lands on "Tilapiya Colombo | BYOB Restaurant")
+
 ## Notes for later phases
 - Remove the `/admin` debug card.
 - `settings` has no public read policy. If kiosk state must be public, add a narrow policy or a public function that returns only kiosk keys, never `admin_pin_hash`.
