@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { PageShell } from './components/PageShell'
-import BeerPongPage from './pages/BeerPongPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
 import PhotosPage from './pages/PhotosPage'
@@ -10,6 +9,7 @@ import PhotosPage from './pages/PhotosPage'
 // page stays light.
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const TeamsPage = lazy(() => import('./pages/TeamsPage'))
+const BeerPongPage = lazy(() => import('./pages/BeerPongPage'))
 
 const fallback = <p className="label p-10 text-center">Loading…</p>
 
@@ -27,7 +27,14 @@ export default function App() {
               </Suspense>
             }
           />
-          <Route path="beer-pong" element={<BeerPongPage />} />
+          <Route
+            path="beer-pong"
+            element={
+              <Suspense fallback={fallback}>
+                <BeerPongPage />
+              </Suspense>
+            }
+          />
           <Route path="photos" element={<PhotosPage />} />
           <Route
             path="admin"

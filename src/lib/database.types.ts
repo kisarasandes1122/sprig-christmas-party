@@ -47,6 +47,20 @@ export type Photo = {
 
 export type TeamCount = { team_id: number; member_count: number }
 
+/** Row of beer_pong_standings() (0008_beer_pong.sql). */
+export type Standing = {
+  team_id: number
+  played: number
+  wins: number
+  losses: number
+  cups_for: number
+  cups_against: number
+  cup_diff: number
+  rank: number
+  /** Level with another team on every tiebreak: needs an admin decision. */
+  tied: boolean
+}
+
 /** jsonb returned by assign_team (0007_team_assignment.sql). Keys of counts are team ids. */
 export type AssignResult = {
   team: Team
@@ -84,6 +98,17 @@ export type Database = {
       admin_unassign: { Args: { p_pin: string; p_attendee_id: string }; Returns: Attendee }
       admin_reset_teams: { Args: { p_pin: string }; Returns: number }
       admin_remove_attendee: { Args: { p_pin: string; p_attendee_id: string }; Returns: boolean }
+      beer_pong_standings: { Args: Record<string, never>; Returns: Standing[] }
+      generate_group_schedule: { Args: { p_pin: string; p_force?: boolean }; Returns: number }
+      set_match_status: { Args: { p_pin: string; p_match_id: string; p_status: MatchStatus }; Returns: Match }
+      record_result: {
+        Args: { p_pin: string; p_match_id: string; p_score_a: number; p_score_b: number; p_overtime?: boolean }
+        Returns: Match
+      }
+      generate_final: {
+        Args: { p_pin: string; p_force?: boolean; p_team_a?: number; p_team_b?: number }
+        Returns: Match
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

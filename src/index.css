@@ -208,6 +208,45 @@
   }
 }
 
+/* Beer pong: glowing card for a match being played right now. */
+.live-glow {
+  box-shadow:
+    4px 4px 0 0 var(--color-navy),
+    0 0 0 3px rgb(214 36 127 / 0.35);
+  animation: live-glow 1.6s ease-in-out infinite;
+}
+@keyframes live-glow {
+  50% {
+    box-shadow:
+      4px 4px 0 0 var(--color-navy),
+      0 0 0 6px rgb(214 36 127 / 0.15),
+      0 0 26px 6px rgb(214 36 127 / 0.35);
+  }
+}
+.live-chip {
+  animation: live-chip 1.2s ease-in-out infinite;
+}
+@keyframes live-chip {
+  50% {
+    opacity: 0.65;
+  }
+}
+
+/* Standings: a slow sheen across the leader's row. */
+.shimmer-row {
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.75) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: shimmer 4s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
 /* Respect reduced-motion for every animation and transition. */
 @media (prefers-reduced-motion: reduce) {
   *,

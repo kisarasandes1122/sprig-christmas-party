@@ -10,12 +10,17 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind
   /** For already_assigned: the existing team id. */
   readonly teamId?: number
+  /** Server HINT and DETAIL, for callers that need more context. */
+  readonly hint?: string
+  readonly details?: string
 
-  constructor(message: string, kind: ApiErrorKind, teamId?: number) {
+  constructor(message: string, kind: ApiErrorKind, teamId?: number, extra: { hint?: string; details?: string } = {}) {
     super(message)
     this.name = 'ApiError'
     this.kind = kind
     this.teamId = teamId
+    this.hint = extra.hint
+    this.details = extra.details
   }
 }
 
@@ -26,7 +31,9 @@ export function toApiError(err: PostgrestError | Error | unknown): ApiError {
   if (e?.hint === 'already_assigned') return new ApiError('Already on a team', 'already_assigned', Number(e.details))
   if (e?.code === '28P01') return new ApiError('Wrong PIN', 'bad_pin')
   if (e?.code === '23505') return new ApiError(msg || 'That name is already on the list', 'duplicate')
-  if (e?.code === '22023' || e?.code === 'P0002') return new ApiError(msg, 'invalid')
+  if (e?.code === '22023' || e?.code === 'P0002') {
+    return new ApiError(msg, 'invalid', undefined, { hint: e.hint ?? undefined, details: e.details ?? undefined })
+  }
   // supabase-js reports fetch failures as an error with no SQLSTATE.
   if (!e?.code && /fetch|network|load failed|timed? ?out/i.test(msg)) {
     return new ApiError("Can't reach the server. Check the connection and try again.", 'network')
