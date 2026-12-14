@@ -36,12 +36,12 @@ type Placement = { top: string; left: string; size: number; color: SparkleProps[
 
 const placements: Placement[] = [
   { top: '8%', left: '6%', size: 26, color: 'navy', delay: 0 },
-  { top: '18%', left: '88%', size: 34, color: 'white', delay: 0.6 },
+  { top: '18%', left: '90%', size: 30, color: 'white', delay: 0.6 },
   { top: '42%', left: '3%', size: 18, color: 'white', delay: 1.2 },
   { top: '60%', left: '92%', size: 22, color: 'navy', delay: 0.3 },
   { top: '78%', left: '10%', size: 30, color: 'white', delay: 1.8 },
   { top: '88%', left: '80%', size: 20, color: 'navy', delay: 0.9 },
-  { top: '30%', left: '72%', size: 14, color: 'navy', delay: 2.1 },
+  { top: '4%', left: '58%', size: 14, color: 'navy', delay: 2.1 },
 ]
 
 /** Scatter of sparkles for a section background. */
