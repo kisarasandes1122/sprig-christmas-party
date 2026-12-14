@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Source for public/og-image.jpg (1200x630). Regenerate with: npm run og -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face { font-family: 'Playfair Display'; font-style: italic; font-weight: 900; src: url('../../public/fonts/playfair-display-latin-900-italic.woff2') format('woff2'); }
+      @font-face { font-family: 'Montserrat'; font-weight: 100 900; src: url('../../public/fonts/montserrat-latin-wght-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'Yellowtail'; src: url('../../public/fonts/yellowtail-latin-400-normal.woff2') format('woff2'); }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 1200px; height: 630px; overflow: hidden; }
+      body {
+        position: relative;
+        background: #efe6df;
+        background-image:
+          radial-gradient(closest-side at 300px 315px, rgba(30, 91, 255, 0.5), rgba(30, 91, 255, 0.15) 60%, transparent),
+          linear-gradient(to right, rgba(11, 31, 102, 0.07) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(11, 31, 102, 0.07) 1px, transparent 1px);
+        background-size: 100% 100%, 30px 30px, 30px 30px;
+        font-family: 'Montserrat', sans-serif;
+        color: #0b1f66;
+      }
+      canvas { position: absolute; left: 80px; top: 95px; width: 440px; height: 440px; }
+      .string { position: absolute; left: 299px; top: 0; width: 3px; height: 100px; background: #0b1f66; }
+      .title { position: absolute; left: 560px; top: 60px; width: 600px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+      .pill { display: inline-block; background: #0b1f66; color: #fff; border-radius: 999px; padding: 8px 26px; font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; box-shadow: 4px 4px 0 #1e5bff; }
+      .groovy {
+        font-family: 'Playfair Display', serif; font-style: italic; font-weight: 900; font-size: 132px; line-height: 0.95; text-transform: uppercase;
+        background: linear-gradient(180deg, #fff 0%, #eef2f7 28%, #9aa6b5 48%, #fff 52%, #c9d1db 72%, #7d8898 100%);
+        -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        -webkit-text-stroke: 2.5px #0b1f66; paint-order: stroke fill; filter: drop-shadow(5px 6px 0 #0b1f66);
+        margin: 10px 0 4px;
+      }
+      .script { font-family: 'Yellowtail', cursive; font-size: 118px; line-height: 1; color: #1e5bff; text-shadow: 3px 3px 0 #fff, 6px 6px 0 #0b1f66; transform: rotate(-6deg); margin-top: -4px; }
+      .strip { margin-top: 26px; display: flex; gap: 0; border: 3px solid #0b1f66; border-radius: 999px; background: #fff; box-shadow: 5px 5px 0 #0b1f66; }
+      .strip span { padding: 12px 22px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 20px; }
+      .strip span + span { border-left: 2px solid rgba(11, 31, 102, 0.3); }
+      .star { position: absolute; }
+    </style>
+  </head>
+  <body>
+    <div class="string"></div>
+    <canvas id="ball" width="880" height="880"></canvas>
+    <div class="title">
+      <span class="pill" style="font-size: 26px; transform: rotate(-3deg)">Let's Get</span>
+      <span class="groovy">Groovy</span>
+      <span class="pill" style="font-size: 20px; transform: rotate(2deg)">This</span>
+      <span class="script">Christmas!</span>
+      <div class="strip"><span>Fri 18 Dec</span><span>10 AM - 4 PM</span><span>Tilapiya</span></div>
+    </div>
+    <svg class="star" style="left: 40px; top: 40px" width="44" height="44" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="#0b1f66"/></svg>
+    <svg class="star" style="left: 470px; top: 110px" width="54" height="54" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="#fff" stroke="#0b1f66" stroke-width=".8"/></svg>
+    <svg class="star" style="left: 60px; top: 520px" width="40" height="40" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="#fff" stroke="#0b1f66" stroke-width=".8"/></svg>
+    <svg class="star" style="left: 1130px; top: 40px" width="36" height="36" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="#1e5bff"/></svg>
+    <svg class="star" style="left: 1120px; top: 560px" width="40" height="40" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="#0b1f66"/></svg>
+    <script>
+      // Same mirror-ball renderer idea as src/components/DiscoBall.tsx, one still frame.
+      const c = document.getElementById('ball').getContext('2d'), d = 880, R = d / 2 - 6, TILT = 0.32;
+      const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l) };
+      const L = norm([-0.55, 0.6, 0.6]), H = norm([L[0], L[1], L[2] + 1]);
+      const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x) };
+      const P = (la, lo) => { const cl = Math.cos(la), x = cl * Math.sin(lo + 0.4), y = Math.sin(la), z = cl * Math.cos(lo + 0.4); return [x, y * Math.cos(TILT) - z * Math.sin(TILT), y * Math.sin(TILT) + z * Math.cos(TILT)] };
+      c.fillStyle = '#0b1f66'; c.beginPath(); c.arc(d / 2, d / 2, R, 0, 7); c.fill();
+      for (let r = 0; r < 16; r++) {
+        const a0 = -Math.PI / 2 + r * Math.PI / 16, a1 = a0 + Math.PI / 16, cols = Math.max(6, Math.round(34 * Math.cos((a0 + a1) / 2)));
+        for (let k = 0; k < cols; k++) {
+          const o0 = k * 2 * Math.PI / cols, o1 = (k + 1) * 2 * Math.PI / cols, n = P((a0 + a1) / 2, (o0 + o1) / 2);
+          if (n[2] <= 0.02) continue;
+          const p = rnd(r * 100 + k), base = p < 0.14 ? [30, 91, 255] : p < 0.45 ? [244, 247, 251] : p < 0.85 ? [201, 209, 219] : [150, 162, 180];
+          const dif = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), sp = Math.min(1, 1.6 * Math.pow(Math.max(0, n[0] * H[0] + n[1] * H[1] + n[2] * H[2]), 60));
+          const sh = 0.4 + 0.62 * dif;
+          c.fillStyle = `rgb(${base.map((v) => Math.round(Math.min(255, v * sh + (255 - v * sh) * sp))).join(',')})`;
+          const i = 0.13, la0 = a0 + (a1 - a0) * i, la1 = a1 - (a1 - a0) * i, lo0 = o0 + (o1 - o0) * i, lo1 = o1 - (o1 - o0) * i;
+          c.beginPath();
+          [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0]].forEach(([la, lo], j) => { const q = P(la, lo); const x = d / 2 + q[0] * R, y = d / 2 - q[1] * R; j ? c.lineTo(x, y) : c.moveTo(x, y) });
+          c.closePath(); c.fill();
+        }
+      }
+      const g = c.createRadialGradient(d * 0.36, d * 0.3, 10, d / 2, d / 2, R);
+      g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.85, 'rgba(11,31,102,.15)'); g.addColorStop(1, 'rgba(11,31,102,.55)');
+      c.fillStyle = g; c.beginPath(); c.arc(d / 2, d / 2, R, 0, 7); c.fill(); c.lineWidth = 8; c.strokeStyle = '#0b1f66'; c.stroke();
+    </script>
+  </body>
+</html>
