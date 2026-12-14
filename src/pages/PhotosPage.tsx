@@ -92,7 +92,7 @@ function PhotoWall() {
             <div className="h-full bg-electric transition-[width] duration-500" style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="label flex items-center gap-2 text-navy/70">
+            <span className="label flex items-center gap-2 text-navy/80">
               <span className={`inline-block h-2 w-2 rounded-full ${feed.live ? 'bg-[#1aa35a]' : 'bg-silver'}`} aria-hidden="true" />
               {feed.live ? 'Live' : 'Updating every 20 s'}
             </span>
@@ -141,7 +141,7 @@ function PhotoWall() {
                 {feed.loadingMore ? 'Loading…' : 'Load more photos'}
               </button>
             ) : (
-              <p className="label text-navy/60">That’s every photo so far ✦</p>
+              <p className="label text-navy/80">That’s every photo so far ✦</p>
             )}
           </div>
         )}

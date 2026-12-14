@@ -18,7 +18,7 @@ async function unwrap<T>(p: PromiseLike<{ data: T | null; error: unknown }>): Pr
 }
 
 export async function fetchBeerPong(): Promise<BeerPongData> {
-  const supabase = getSupabase()
+  const supabase = await getSupabase()
   const [teams, matches, standings, attendees] = await Promise.all([
     fetchTeams(),
     unwrap(supabase.from('matches').select('*').order('round').order('table_no')),
@@ -30,18 +30,18 @@ export async function fetchBeerPong(): Promise<BeerPongData> {
 
 /* Admin writes (PIN re-checked server-side) ------------------------------ */
 
-export const generateSchedule = (pin: string, force = false) =>
-  unwrap(getSupabase().rpc('generate_group_schedule', { p_pin: pin, p_force: force }))
+export const generateSchedule = async (pin: string, force = false) =>
+  unwrap((await getSupabase()).rpc('generate_group_schedule', { p_pin: pin, p_force: force }))
 
-export const setMatchStatus = (pin: string, matchId: string, status: MatchStatus) =>
-  unwrap(getSupabase().rpc('set_match_status', { p_pin: pin, p_match_id: matchId, p_status: status }))
+export const setMatchStatus = async (pin: string, matchId: string, status: MatchStatus) =>
+  unwrap((await getSupabase()).rpc('set_match_status', { p_pin: pin, p_match_id: matchId, p_status: status }))
 
-export const recordResult = (pin: string, matchId: string, a: number, b: number, overtime = false) =>
-  unwrap(getSupabase().rpc('record_result', { p_pin: pin, p_match_id: matchId, p_score_a: a, p_score_b: b, p_overtime: overtime }))
+export const recordResult = async (pin: string, matchId: string, a: number, b: number, overtime = false) =>
+  unwrap((await getSupabase()).rpc('record_result', { p_pin: pin, p_match_id: matchId, p_score_a: a, p_score_b: b, p_overtime: overtime }))
 
-export const generateFinal = (pin: string, opts: { force?: boolean; teamA?: number; teamB?: number } = {}) =>
+export const generateFinal = async (pin: string, opts: { force?: boolean; teamA?: number; teamB?: number } = {}) =>
   unwrap(
-    getSupabase().rpc('generate_final', {
+    (await getSupabase()).rpc('generate_final', {
       p_pin: pin,
       p_force: opts.force ?? false,
       ...(opts.teamA != null && opts.teamB != null ? { p_team_a: opts.teamA, p_team_b: opts.teamB } : {}),

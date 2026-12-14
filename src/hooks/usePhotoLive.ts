@@ -1,7 +1,8 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type GalleryPhoto, LIVE_CHANNEL, VISIBILITY_EVENT } from '../lib/photosApi'
-import { getSupabase } from '../lib/supabase'
+import { pageLoaded } from '../lib/pageLoaded'
+import { withSupabase } from '../lib/supabase'
 
 const POLL_MS = 20_000
 
@@ -27,32 +28,28 @@ export function usePhotoLive(handlers: Handlers): { live: boolean; notifyVisibil
   })
 
   useEffect(() => {
-    let supabase
-    try {
-      supabase = getSupabase()
-    } catch {
-      return
-    }
-    const channel = supabase
-      .channel(LIVE_CHANNEL, { config: { broadcast: { self: false } } })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'photos' }, (payload) => {
-        ref.current.onInsert(payload.new as GalleryPhoto)
-      })
-      .on('broadcast', { event: VISIBILITY_EVENT }, ({ payload }) => {
-        const id = (payload as { id?: unknown })?.id
-        if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) ref.current.onVisibility(id)
-      })
-      .subscribe((status) => {
-        const ok = status === 'SUBSCRIBED'
-        setLive(ok)
-        if (ok) ref.current.onResync()
-      })
-    channelRef.current = channel
-    return () => {
-      channelRef.current = null
-      setLive(false)
-      void supabase.removeChannel(channel)
-    }
+    return withSupabase((supabase) => {
+      const channel = supabase
+        .channel(LIVE_CHANNEL, { config: { broadcast: { self: false } } })
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'photos' }, (payload) => {
+          ref.current.onInsert(payload.new as GalleryPhoto)
+        })
+        .on('broadcast', { event: VISIBILITY_EVENT }, ({ payload }) => {
+          const id = (payload as { id?: unknown })?.id
+          if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) ref.current.onVisibility(id)
+        })
+        .subscribe((status) => {
+          const ok = status === 'SUBSCRIBED'
+          setLive(ok)
+          if (ok) ref.current.onResync()
+        })
+      channelRef.current = channel
+      return () => {
+        channelRef.current = null
+        setLive(false)
+        void supabase.removeChannel(channel)
+      }
+    }, pageLoaded()) // Realtime can wait until the first photos are on screen
   }, [])
 
   useEffect(() => {

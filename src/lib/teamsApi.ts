@@ -55,49 +55,49 @@ export async function rpc<T>(promise: PromiseLike<{ data: T | null; error: Postg
 /* Reads ------------------------------------------------------------------ */
 
 export async function fetchTeams(): Promise<Team[]> {
-  return rpc(getSupabase().from('teams').select('*').order('sort_order'))
+  return rpc((await getSupabase()).from('teams').select('*').order('sort_order'))
 }
 
 export async function fetchAttendees(): Promise<Attendee[]> {
-  return rpc(getSupabase().from('attendees').select('*').order('name'))
+  return rpc((await getSupabase()).from('attendees').select('*').order('name'))
 }
 
 export async function fetchAttendee(id: string): Promise<Attendee> {
-  return rpc(getSupabase().from('attendees').select('*').eq('id', id).single())
+  return rpc((await getSupabase()).from('attendees').select('*').eq('id', id).single())
 }
 
 /* PIN-protected writes ------------------------------------------------- */
 
 export async function verifyPin(pin: string): Promise<boolean> {
-  return rpc(getSupabase().rpc('verify_admin_pin', { pin }))
+  return rpc((await getSupabase()).rpc('verify_admin_pin', { pin }))
 }
 
 export async function assignTeam(pin: string, attendeeId: string): Promise<AssignResult> {
-  return rpc(getSupabase().rpc('assign_team', { p_pin: pin, p_attendee_id: attendeeId }))
+  return rpc((await getSupabase()).rpc('assign_team', { p_pin: pin, p_attendee_id: attendeeId }))
 }
 
 export async function addWalkin(pin: string, name: string): Promise<Attendee> {
-  return rpc(getSupabase().rpc('add_walkin', { p_pin: pin, p_name: name }))
+  return rpc((await getSupabase()).rpc('add_walkin', { p_pin: pin, p_name: name }))
 }
 
 export async function addAttendees(pin: string, names: string[]): Promise<number> {
-  return rpc(getSupabase().rpc('admin_import_attendees', { pin, names }))
+  return rpc((await getSupabase()).rpc('admin_import_attendees', { pin, names }))
 }
 
 export async function reassign(pin: string, attendeeId: string, teamId: number): Promise<Attendee> {
-  return rpc(getSupabase().rpc('admin_reassign', { p_pin: pin, p_attendee_id: attendeeId, p_team_id: teamId }))
+  return rpc((await getSupabase()).rpc('admin_reassign', { p_pin: pin, p_attendee_id: attendeeId, p_team_id: teamId }))
 }
 
 export async function unassign(pin: string, attendeeId: string): Promise<Attendee> {
-  return rpc(getSupabase().rpc('admin_unassign', { p_pin: pin, p_attendee_id: attendeeId }))
+  return rpc((await getSupabase()).rpc('admin_unassign', { p_pin: pin, p_attendee_id: attendeeId }))
 }
 
 export async function resetTeams(pin: string): Promise<number> {
-  return rpc(getSupabase().rpc('admin_reset_teams', { p_pin: pin }))
+  return rpc((await getSupabase()).rpc('admin_reset_teams', { p_pin: pin }))
 }
 
 export async function removeAttendee(pin: string, attendeeId: string): Promise<boolean> {
-  return rpc(getSupabase().rpc('admin_remove_attendee', { p_pin: pin, p_attendee_id: attendeeId }))
+  return rpc((await getSupabase()).rpc('admin_remove_attendee', { p_pin: pin, p_attendee_id: attendeeId }))
 }
 
 /* Helpers ------------------------------------------------------------- */

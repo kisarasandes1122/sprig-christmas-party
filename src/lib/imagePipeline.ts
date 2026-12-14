@@ -153,7 +153,7 @@ async function decodeWithBrowser(blob: Blob): Promise<Source> {
   }
 }
 
-let heicModule: Promise<typeof import('heic-to')> | null = null
+let heicModule: Promise<typeof import('heic-to/csp')> | null = null
 
 /** Decode any supported file, converting HEIC/HEIF only when the browser can't. */
 async function decode(file: File): Promise<Source> {
@@ -162,7 +162,8 @@ async function decode(file: File): Promise<Source> {
   } catch (err) {
     if (!isHeicFile(file)) throw err
   }
-  heicModule ??= import('heic-to')
+  // The CSP build: no eval / new Function, so the strict Content Security Policy holds.
+  heicModule ??= import('heic-to/csp')
   const { heicTo } = await heicModule
   const jpeg = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 })
   return decodeWithBrowser(jpeg)

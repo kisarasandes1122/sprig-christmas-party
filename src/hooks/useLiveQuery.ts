@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSupabase } from '../lib/supabase'
+import { withSupabase } from '../lib/supabase'
 import { toApiError } from '../lib/teamsApi'
 
 export type LiveQuery<T> = {
@@ -52,31 +52,27 @@ export function useLiveQuery<T>(load: () => Promise<T>, tables: string[]): LiveQ
   const key = tables.join(',')
   useEffect(() => {
     void reload()
-    let supabase
-    try {
-      supabase = getSupabase()
-    } catch {
-      return
-    }
-    let timer: number | undefined
-    const soon = () => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => void reload(), 150)
-    }
-    let channel = supabase.channel(`live-${key}-${++seq}`)
-    for (const table of key.split(',')) {
-      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, soon)
-    }
-    channel.subscribe((s) => {
-      const ok = s === 'SUBSCRIBED'
-      setLive(ok)
-      if (ok) soon()
+    return withSupabase((supabase) => {
+      let timer: number | undefined
+      const soon = () => {
+        window.clearTimeout(timer)
+        timer = window.setTimeout(() => void reload(), 150)
+      }
+      let channel = supabase.channel(`live-${key}-${++seq}`)
+      for (const table of key.split(',')) {
+        channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, soon)
+      }
+      channel.subscribe((s) => {
+        const ok = s === 'SUBSCRIBED'
+        setLive(ok)
+        if (ok) soon()
+      })
+      return () => {
+        window.clearTimeout(timer)
+        setLive(false)
+        void supabase.removeChannel(channel)
+      }
     })
-    return () => {
-      window.clearTimeout(timer)
-      setLive(false)
-      void supabase.removeChannel(channel)
-    }
   }, [key, reload])
 
   useEffect(() => {

@@ -3,13 +3,13 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { PageShell } from './components/PageShell'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
+import { PhotosRoute } from './pages/photosRoute'
 
 // Data pages pull in supabase-js; load them only when visited so the home
 // page stays light.
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const TeamsPage = lazy(() => import('./pages/TeamsPage'))
 const BeerPongPage = lazy(() => import('./pages/BeerPongPage'))
-const PhotosPage = lazy(() => import('./pages/PhotosPage'))
 
 // Full-height so the footer doesn't flash into view and then jump (layout shift).
 const fallback = <p className="label min-h-dvh p-10 text-center">Loading…</p>
@@ -38,11 +38,8 @@ export default function App() {
           />
           <Route
             path="photos"
-            element={
-              <Suspense fallback={fallback}>
-                <PhotosPage />
-              </Suspense>
-            }
+            // No Suspense here: see preloadable.tsx (the photo wall shows its first photos sooner).
+            element={<PhotosRoute />}
           />
           <Route
             path="admin"

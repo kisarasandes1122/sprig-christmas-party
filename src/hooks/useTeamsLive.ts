@@ -1,7 +1,7 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Attendee, Team } from '../lib/database.types'
-import { getSupabase } from '../lib/supabase'
+import { withSupabase } from '../lib/supabase'
 import { fetchAttendees, fetchTeams, toApiError } from '../lib/teamsApi'
 
 export type TeamsLive = {
@@ -79,33 +79,30 @@ export function useTeamsLive(): TeamsLive {
   // Realtime subscription.
   useEffect(() => {
     void reload()
-    let supabase
-    try {
-      supabase = getSupabase()
-    } catch {
-      return // Missing env: reload() already surfaced the error.
-    }
-    const channel = supabase
-      .channel(`attendees-live-${++channelSeq}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendees' }, (p: RealtimePostgresChangesPayload<Attendee>) => {
-        if (inFlight.current) dirty.current = true
-        if (p.eventType === 'DELETE') {
-          const id = (p.old as Partial<Attendee>).id
-          if (id) removeLocal(id)
-        } else {
-          upsertLocal(p.new)
-        }
-      })
-      .subscribe((state) => {
-        const ok = state === 'SUBSCRIBED'
-        setLive(ok)
-        // (Re)joined: catch up on anything that happened while disconnected.
-        if (ok) void reload()
-      })
-    return () => {
-      setLive(false)
-      void supabase.removeChannel(channel)
-    }
+    // Missing env: reload() already surfaced the error, and withSupabase does nothing.
+    return withSupabase((supabase) => {
+      const channel = supabase
+        .channel(`attendees-live-${++channelSeq}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'attendees' }, (p: RealtimePostgresChangesPayload<Attendee>) => {
+          if (inFlight.current) dirty.current = true
+          if (p.eventType === 'DELETE') {
+            const id = (p.old as Partial<Attendee>).id
+            if (id) removeLocal(id)
+          } else {
+            upsertLocal(p.new)
+          }
+        })
+        .subscribe((state) => {
+          const ok = state === 'SUBSCRIBED'
+          setLive(ok)
+          // (Re)joined: catch up on anything that happened while disconnected.
+          if (ok) void reload()
+        })
+      return () => {
+        setLive(false)
+        void supabase.removeChannel(channel)
+      }
+    })
   }, [reload, upsertLocal, removeLocal])
 
   // Poll while Realtime is down; refetch when the tab comes back.

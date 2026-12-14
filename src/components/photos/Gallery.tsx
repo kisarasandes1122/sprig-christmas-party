@@ -16,9 +16,10 @@ export function Gallery({ layout, byId, fresh, onOpen }: Props) {
     <div className="flex items-start gap-2 sm:gap-3">
       {layout.columns.map((col, i) => (
         <ul key={i} className="flex min-w-0 flex-1 flex-col gap-2 sm:gap-3" aria-label={i === 0 ? 'Photos' : undefined}>
-          {col.map((id) => byId[id] && (
+          {col.map((id, row) => byId[id] && (
             <li key={id}>
-              <Tile photo={byId[id]} fresh={!!fresh[id]} onOpen={onOpen} />
+              {/* The top of each column is on screen at once: load it straight away (it's the LCP). */}
+              <Tile photo={byId[id]} fresh={!!fresh[id]} onOpen={onOpen} priority={row === 0 ? 'high' : row < 2 ? 'eager' : 'lazy'} />
             </li>
           ))}
         </ul>
@@ -27,7 +28,9 @@ export function Gallery({ layout, byId, fresh, onOpen }: Props) {
   )
 }
 
-const Tile = memo(function Tile({ photo, fresh, onOpen }: { photo: GalleryPhoto; fresh: boolean; onOpen: (id: string) => void }) {
+type Priority = 'high' | 'eager' | 'lazy'
+
+const Tile = memo(function Tile({ photo, fresh, onOpen, priority }: { photo: GalleryPhoto; fresh: boolean; onOpen: (id: string) => void; priority: Priority }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const w = photo.width ?? 4
   const h = photo.height ?? 3
@@ -50,12 +53,15 @@ const Tile = memo(function Tile({ photo, fresh, onOpen }: { photo: GalleryPhoto;
           alt=""
           width={w}
           height={h}
-          loading="lazy"
+          loading={priority === 'lazy' ? 'lazy' : 'eager'}
+          fetchPriority={priority === 'high' ? 'high' : 'auto'}
           decoding="async"
           draggable={false}
           onLoad={() => setState('loaded')}
           onError={() => setState('error')}
-          className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.03] ${state === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
+          // Top tiles paint the moment they arrive (no fade, which would delay the first photo);
+          // the rest fade in over their skeleton.
+          className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.03] ${state === 'loaded' || priority !== 'lazy' ? 'opacity-100' : 'opacity-0'}`}
         />
       )}
       {fresh && (
