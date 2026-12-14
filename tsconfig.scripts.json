@@ -14,5 +14,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["scripts", "src/lib/database.types.ts", "src/**/*.test.ts"]
+  "include": ["scripts", "e2e", "playwright.config.ts", "src/lib/database.types.ts", "src/lib/photoNames.ts", "src/**/*.test.ts"]
 }
