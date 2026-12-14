@@ -47,7 +47,7 @@ roster.csv                one name per line (sample placeholders)
 
 - The public (anon key) can **read** teams, attendees, matches and non-hidden photos.
 - **No direct writes** for the public: insert/update/delete privileges are revoked on top of RLS. Settings (which holds the PIN hash) are not readable at all.
-- The one public write is **adding a photo row**, and only with the columns `path`, `thumb_path`, `uploader_name`. Paths must be `full/<uuid>.<jpg|png|webp>` and `thumbs/<same uuid>.<ext>`, and both files must already exist in the bucket.
+- The one public write is **adding a photo row**, and only with the columns `path`, `thumb_path`, `uploader_name`, `width`, `height`. Paths must be `originals/<uuid>.jpg` and `thumbs/<same uuid>.jpg` (since migration 0009), and both files must already exist in the bucket.
 - Privileged writes go through `SECURITY DEFINER` functions that start with `perform public.require_admin(pin)`. The PIN is checked server-side against a bcrypt hash (`pgcrypto`) in `settings`. The plain PIN is never stored, and `require_admin` can't be called from the browser.
 - Storage bucket `party-photos` is public: 5 MB per file, JPEG/PNG/WebP only. Guests can read and upload but never update, overwrite or delete.
 - **Choose a strong PIN** (8+ characters, not a 4-digit code). `verify_admin_pin` is public, so a short PIN could be guessed by repeated calls.
@@ -87,7 +87,7 @@ Run it again with a new PIN to change it.
 ### 4. Check Realtime and Storage
 
 - **Database > Publications > supabase_realtime** should list `attendees`, `matches`, `photos`.
-- **Storage** should show a public bucket `party-photos` with a 5 MB limit.
+- **Storage** should show a public bucket `party-photos` with a 5 MB limit (JPEG only after migration 0009).
 
 ### 5. Environment variables
 
@@ -116,7 +116,7 @@ It asks for the admin PIN (or reads `ADMIN_PIN` from the environment). Duplicate
 npm run verify:security
 ```
 
-It checks, using only the anon key: teams are readable; inserts into attendees/matches/teams fail; updates/deletes fail; settings are hidden; `verify_admin_pin` is true only for the right PIN; `require_admin` is not callable; a small JPEG uploads; it can't be deleted or overwritten; a 10 MB file, a non-image and a bad path are rejected. It leaves one tiny unlinked test JPEG in `party-photos/full/`, which you can delete from the dashboard.
+It checks, using only the anon key: teams are readable; inserts into attendees/matches/teams fail; updates/deletes fail; settings are hidden; `verify_admin_pin` is true only for the right PIN; `require_admin` is not callable; a small JPEG uploads; it can't be deleted or overwritten; a 10 MB file, a non-image and a bad path are rejected. It leaves one tiny unlinked test JPEG in `party-photos/originals/`, which you can delete from the dashboard.
 
 ### 8. Deploy
 
@@ -256,7 +256,7 @@ Then, in a second terminal:
 $env:VITE_SUPABASE_URL='http://127.0.0.1:54321'; $env:VITE_SUPABASE_ANON_KEY='local'; npm run dev
 ```
 
-This is a small stand-in for Supabase's REST, RPC and Realtime APIs, running on the same local Postgres and migrations, with 23 sample guests. Its admin PIN is `test-pin-1977`. Data is wiped when it stops. Open `/teams` in one tab and `/teams?mode=kiosk` in another to watch live updates.
+This is a small stand-in for Supabase's REST, RPC, Storage and Realtime APIs (including broadcast), running on the same local Postgres and migrations, with 23 sample guests. Uploaded files live in memory. Its admin PIN is `test-pin-1977`. Data is wiped when it stops. Open `/teams` in one tab and `/teams?mode=kiosk` in another to watch live updates.
 
 **Windows note:** if `embedded-postgres` fails with exit code `3221225734`, the project path is too long for Postgres' DLLs. Run it from a short path instead, for example a directory junction (`New-Item -ItemType Junction C:\gx -Target <project>`, then `cd C:\gx`), with `$env:NODE_OPTIONS='--preserve-symlinks --preserve-symlinks-main'`.
 
@@ -301,3 +301,75 @@ Group standings only count finished group games. The Final doesn't change them.
 - editing a score recalculates the standings, and a two-way tie is broken by head-to-head before cups for;
 - a five-way deadlock and a three-way tie for 2nd both require the admin to pick the finalists;
 - a wrong PIN and direct table writes are rejected.
+
+## Phase 4B: Photo Dump (`/photos`)
+
+Guests add photos from their phones and see everyone's photos live. The projector shows a slideshow.
+
+### Uploading
+Tap **Add photos**, then either **Take photo** (camera) or **Choose from gallery** (up to 30 at a time). There's an optional "Your name" field, and the browser remembers it (`localStorage`).
+
+Every photo is prepared **on the phone** before upload (`src/lib/imagePipeline.ts`):
+
+1. **Decode.** If the browser can't open HEIC/HEIF (e.g. Chrome on Android or desktop), the [`heic-to`](https://github.com/hoppergee/heic-to) converter is downloaded on demand to convert it. It's a 3.2 MB chunk (LGPL-3.0, separate file) and is only fetched by those browsers. The build warns about its size; that's expected.
+2. **Upright.** Browsers apply EXIF orientation when decoding. If one doesn't (old engines), the code rotates the photo itself, covering all 8 EXIF orientations.
+3. **Full image:** max 1600 px, JPEG quality 0.8. If it's over 500 KB, quality steps down to 0.72 and then 0.64. If it's still over 600 KB, it's redrawn at 1280 px.
+4. **Thumbnail:** max 480 px, under 60 KB.
+5. Re-encoding through a canvas strips all metadata, **including GPS location**.
+
+Files go to `party-photos/originals/<uuid>.jpg` and `thumbs/<uuid>.jpg`, and then a `photos` row is added with the photo's width and height.
+
+Upload queue (`src/lib/uploadQueue.ts`):
+- Photos are prepared one at a time, so 12-megapixel photos don't run a phone out of memory.
+- 3 uploads run at once, with a progress bar for each photo.
+- Network and server errors retry automatically after 1 s, 3 s and 7 s. After that the photo shows as failed, with a **Retry** button.
+- A retry reuses the same uuid. "Already exists" counts as success, so a lost response never creates a duplicate.
+- The page asks before closing mid-upload.
+- A toast says **"Added to the dump! 🪩"**.
+
+### Gallery, viewer, slideshow
+- **Gallery:**
+  - Masonry columns (2 on phones, up to 5 wide). Each tile reserves its space from the stored width and height, so nothing jumps.
+  - Shimmer placeholders, lazily loaded thumbnails, newest first.
+  - Pages of 40, with infinite scroll plus a "Load more" button.
+- **Live:**
+  - New photos sparkle in at the top.
+  - When you're scrolled down they wait behind a **"✨ N new photos"** pill instead of pushing the page around. Photos keep their column once placed.
+  - The counter shows the total against **Aim: 300 photos**.
+- **Viewer:** swipe or arrow keys, pinch, wheel or double-tap to zoom, drag to pan, swipe down to close, **Download** (the full image, with a readable file name).
+- **Slideshow:**
+  - At `/photos?mode=slideshow`, full screen for the projector. A new photo every 7 s in shuffled order, with crossfade and a slow zoom.
+  - New uploads jump the queue with a **Just in** badge.
+  - Keys: Space pauses, ← → navigate, F toggles full screen.
+  - The cursor and controls hide when the mouse rests.
+- All animation respects `prefers-reduced-motion`.
+
+### Admin (`/admin#photos`)
+- **Storage meter** against the 1 GB free-plan limit, with the average size per photo and a projection for 300 photos.
+- **Hide / Unhide** (`set_photo_hidden`, PIN-checked).
+  - Realtime never sends the public the update that hides a row (RLS), so the admin page also broadcasts a hint on the `photos-live` channel.
+  - Open galleries and slideshows then re-check that photo **with a normal query**. A forged hint therefore can't reveal a hidden photo or hide one for good.
+  - Hidden files are still in the public bucket by URL; nothing links to them.
+- **Download all:**
+  - A zip of the full-size photos, built in the browser with JSZip (loaded only here). 4 fetches run in parallel, with a progress bar. JPEGs are stored without recompressing. Optionally includes hidden photos.
+  - About 120 MB for 300 photos, which is fine on a laptop.
+
+### Database (`supabase/migrations/0009_photo_dump.sql`)
+- `photos.width` / `photos.height`.
+- Storage and insert policies accept only `originals/<uuid>.jpg` + `thumbs/<same uuid>.jpg`, and the bucket accepts only JPEG.
+- Admin functions `admin_list_photos`, `set_photo_hidden` and `admin_storage_usage`, all PIN-checked.
+
+### Budget (free plan)
+- About 300–500 KB full + about 40 KB thumbnail per real phone photo, so **300 photos ≈ 100–165 MB** of the 1 GB storage.
+- The gallery downloads thumbnails, the viewer and slideshow download full images. Files never change, so browsers cache them for a year (`cache-control`).
+- Even 30 people each scrolling everything and the projector looping all day stays well inside 5 GB of egress.
+
+### Tests
+- `npm run test:db:photos`:
+  - storage path rules;
+  - photo rows need both files, with matching uuids and sane sizes;
+  - the public can't update, delete or set `hidden`;
+  - hide/unhide with the PIN, and hidden photos are invisible to the public;
+  - the storage usage sums.
+- `npm test` covers the EXIF/JPEG header parser, resize maths, the rotate-by-hand decision, and the masonry layout (sticky columns, new photos on top, removal).
+- The browser checks are listed in `PROGRESS.md`.

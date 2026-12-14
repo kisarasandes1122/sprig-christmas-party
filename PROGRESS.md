@@ -82,10 +82,39 @@ Event: Friday 18 December 2026. Last updated: 14 December 2026.
 ### To check on the real project
 - [ ] Run `0008_beer_pong.sql`; generate the schedule on the day (Admin → Beer Pong)
 
+## Phase 4B: Photo Dump
+
+### Done
+- [x] Migration 0009: `originals/` + `thumbs/` JPEG-only paths, width/height, admin list / hide / storage usage
+- [x] In-browser pipeline: HEIC converted only when needed (lazy chunk), EXIF orientation, full image max 1600 px (~300–500 KB), thumbnail max 480 px (<60 KB), metadata stripped
+- [x] Upload queue: max 30 per batch, images only, prepared one at a time, 3 parallel XHR uploads with progress, auto-retry with backoff, manual Retry, no duplicates on retry, name remembered, toast, counter + "Aim: 300 photos"
+- [x] Gallery: sticky masonry, fixed-aspect placeholders, lazy thumbnails, pages of 40 with infinite scroll + button, live sparkle-in, "new photos" pill when scrolled down
+- [x] Lightbox: swipe / keys / pinch / wheel / double-tap zoom / pan / download; slideshow `?mode=slideshow` with "Just in"
+- [x] Admin Photos tab: storage meter, hide/unhide (live on open walls via broadcast hint + re-check), Download all zip with progress
+- [x] Tests: `npm run test:db:photos`; unit tests for the JPEG/EXIF parser, resize maths and masonry
+- [x] Browser, using the local backend stand-in (Chrome), with generated phone-size test photos:
+  - 20 JPEGs with EXIF orientation 1/3/6/8, 2 iPhone-style HEICs and a PNG all came out upright and unmirrored, in both full size and thumbnail (checked by pixel colour)
+  - the hand-rotation code was also checked on all 8 orientations
+  - a worst-case 12.7 MB high-detail photo came out at 434 KB (1280 px)
+  - the full UI upload of 24 files: 23 added, the `.txt` skipped
+  - a second tab showed every arrival live
+  - injected 503 errors retried automatically, and exhausted retries left a failed item that Retry fixed with exactly one row
+  - lightbox swipe, keys, double-tap, pan, pinch and download, and Esc restored page scrolling
+  - infinite scroll loaded all 97 photos; layout shift on load is 0.0003 (after making the route fallback full height)
+  - arrivals waited behind the pill while scrolled down
+  - hide and unhide reached the public wall live, and a forged broadcast didn't reveal a hidden photo
+  - the zip of 12 photos was checked
+  - the slideshow at 1280×800 showed a new upload as "Just in" within 3 s
+
+### To check on the real project / devices
+- [ ] Run `0009_photo_dump.sql` and `npm run verify:security`
+- [ ] Real phones: an iPhone HEIC and a portrait shot (Safari decodes HEIC natively); check each full image is under 600 KB on real photos (test photos compress better than real ones)
+- [ ] Gallery scrolling on a mid-range Android phone
+- [ ] HEIC conversion in desktop Chrome took ~8–10 s per 12 MP photo; fine for a few, slow for a big batch
+
 ## Notes for later phases
 - Remove the `/admin` debug card.
 - `settings` has no public read policy. If kiosk state must be public, add a narrow policy or a public function that returns only kiosk keys, never `admin_pin_hash`.
-- Hiding a photo sends no Realtime event to the public (RLS filters it out). Clients should refetch or poll, or use a broadcast channel, to drop hidden photos.
 - Hidden photos' files stay reachable by direct URL (public bucket). An admin delete function would be needed to remove them.
 - `verify_admin_pin` has no rate limit. Use a strong PIN.
 - Team names in `seed.sql` are placeholders (they now show on the wheel and team cards).
