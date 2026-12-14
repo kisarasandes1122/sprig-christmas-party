@@ -10,8 +10,12 @@
     "preview": "vite preview",
     "seed:roster": "tsx --env-file=.env.local scripts/seed-roster.ts",
     "verify:security": "tsx --env-file=.env.local scripts/verify-security.ts",
-    "test": "tsx --test src/lib/time.test.ts",
-    "og": "tsx scripts/render-og.ts"
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "og": "tsx scripts/render-og.ts",
+    "test:db:simulate": "tsx scripts/db-test/simulate-teams.ts",
+    "test:db:concurrency": "tsx scripts/db-test/concurrency-teams.ts",
+    "test:db": "npm run test:db:simulate && npm run test:db:concurrency",
+    "local:backend": "tsx scripts/db-test/local-supabase.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -22,13 +26,18 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
+    "embedded-postgres": "^17.12.0-beta.19",
     "oxlint": "^1.97.0",
+    "pg": "^8.23.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "ws": "^8.23.2"
   }
 }
