@@ -16,7 +16,7 @@ const NAV_ITEMS: NavItem[] = [
 
 function TopNav() {
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-navy bg-cream/90 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="sticky top-0 z-40 border-b-2 border-navy bg-cream pt-[env(safe-area-inset-top)]">
       <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5" aria-label="Main">
         <Link to="/" className="flex items-center gap-2">
           <Sparkle size={18} twinkle={false} />
@@ -48,7 +48,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-navy bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-navy bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid grid-cols-4">
         {NAV_ITEMS.map(({ to, label, Icon }) => (
@@ -104,7 +104,7 @@ export function PageShell() {
         <p className="label text-silver">
           {EVENT.host} · {EVENT.venue.name}, {EVENT.venue.city} · 18.12.2026
         </p>
-        <Link to="/admin" className="label mt-3 inline-block text-[10px] text-silver/60 hover:text-white md:hidden">
+        <Link to="/admin" className="label mt-3 inline-block text-[10px] text-silver hover:text-white md:hidden">
           Admin
         </Link>
       </footer>
