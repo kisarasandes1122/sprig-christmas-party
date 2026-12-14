@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useBigScreen } from '../../hooks/useBigScreen'
 import { Link } from 'react-router'
+import { KioskConnectionBanner } from '../../components/ConnectionBanner'
 import { PinGate } from '../../components/PinGate'
 import { Sparkle } from '../../components/Sparkle'
 import { Confetti } from '../../components/teams/Confetti'
@@ -24,6 +26,7 @@ type Phase =
   | { kind: 'reveal'; person: Attendee; team: Team; already: boolean }
 
 export default function KioskView() {
+  useBigScreen() // readable from across the room when it's on a projector or big screen
   return (
     <div className="mirror-grid fixed inset-0 z-50 overflow-y-auto bg-cream">
       <PinGate
@@ -158,9 +161,10 @@ function Kiosk({ pin, lock }: { pin: string; lock: () => void }) {
 
   return (
     <div className="mx-auto flex min-h-full max-w-3xl flex-col px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+      <KioskConnectionBanner live={data.live} />
       {/* Kiosk toolbar */}
       <div className="flex items-center gap-2 py-2 text-sm whitespace-nowrap">
-        <p className="label mr-auto truncate text-[10px] text-navy/80">
+        <p className="label mr-auto truncate text-[0.625rem] text-navy/80">
           {checkedIn}/{attendees.length} <span className="hidden sm:inline">checked</span> in
           {!data.live && <span className="ml-2 normal-case">(reconnecting…)</span>}
         </p>
@@ -208,7 +212,7 @@ function Kiosk({ pin, lock }: { pin: string; lock: () => void }) {
               Spin it!
             </ChromeText>
           </h1>
-          <div className="relative mt-3 w-[min(92vw,58vh,560px)]">
+          <div className="relative mt-3 w-[min(92vw,50vh,35rem)]">
             <div aria-hidden="true" className="blue-glow absolute -inset-[12%] -z-10" />
             <Sparkle size={28} className="absolute -top-1 -left-2" />
             <Sparkle size={20} color="electric" className="absolute top-[18%] -right-3" style={{ animationDelay: '0.8s' }} />

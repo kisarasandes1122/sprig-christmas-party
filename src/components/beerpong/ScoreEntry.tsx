@@ -26,7 +26,7 @@ function Stepper({ team, value, max, onChange }: { team?: Team; value: number; m
         <button
           type="button"
           onClick={() => onChange(MAX_CUPS)}
-          className="label rounded-full border-2 border-navy bg-white px-3 py-1 text-[10px]"
+          className="label rounded-full border-2 border-navy bg-white px-3 py-1 text-[0.625rem]"
         >
           Won (10)
         </button>

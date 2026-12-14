@@ -330,3 +330,16 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Big-screen pages (kiosk, beer-pong standings; see useBigScreen): on a wide
+ * landscape screen, size everything (rem) from the screen width, so text takes
+ * the same share of a projected image whatever the laptop's display scaling,
+ * and stays readable from ~5 m. 1.4vw = 1.68x at 1920 px wide.
+ */
+@media (min-width: 1200px) and (orientation: landscape) {
+  html[data-big-screen] {
+    font-size: max(100%, 1.4vw);
+  }
+}
+

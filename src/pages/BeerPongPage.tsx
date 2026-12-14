@@ -3,12 +3,14 @@ import { MatchCard } from '../components/beerpong/parts'
 import { ChampionsOverlay, FinalCard, NowNextBanner, StandingsTable } from '../components/beerpong/sections'
 import { PageHeader } from '../components/PageHeader'
 import { Button } from '../components/ui/Button'
+import { useBigScreen } from '../hooks/useBigScreen'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { fetchBeerPong, finalMatch, groupComplete, groupRounds, winnerOf } from '../lib/beerPong'
 
 const SEEN_KEY = 'sprig-champions-seen'
 
 export default function BeerPongPage() {
+  useBigScreen() // readable on the projector
   const { status, data, error, live, reload } = useLiveQuery(fetchBeerPong, ['matches'])
   const teams = useMemo(() => new Map((data?.teams ?? []).map((t) => [t.id, t])), [data?.teams])
   const matches = useMemo(() => data?.matches ?? [], [data?.matches])
@@ -61,7 +63,7 @@ export default function BeerPongPage() {
               other team once on 2 tables, then the top 2 meet in the Final. First to sink all 10 cups wins.
             </p>
 
-            <div className="grid gap-8 lg:grid-cols-[1fr_400px]">
+            <div className="grid gap-8 lg:grid-cols-[1fr_25rem]">
               {/* Schedule */}
               <section aria-labelledby="schedule-title">
                 <h2 id="schedule-title" className="font-display text-3xl font-black italic">
@@ -95,7 +97,7 @@ export default function BeerPongPage() {
                     <h2 id="standings-title" className="label text-electric">
                       Standings
                     </h2>
-                    <span className="label text-[9px] text-navy/70">{live ? '● Live' : 'Refreshing'}</span>
+                    <span className="label text-[0.5625rem] text-navy/70">{live ? '● Live' : 'Refreshing'}</span>
                   </div>
                   <div className="mt-2">
                     <StandingsTable standings={data.standings} teams={teams} groupDone={groupDone} />

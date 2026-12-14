@@ -18,14 +18,14 @@ export function TeamChip({ team, size = 'md', dim = false }: { team?: Team; size
 export function StatusChip({ match }: { match: Match }) {
   if (match.status === 'live') {
     return (
-      <span className="live-chip label inline-flex items-center gap-1.5 rounded-full bg-[#D6247F] px-2.5 py-1 text-[10px] text-white">
+      <span className="live-chip label inline-flex items-center gap-1.5 rounded-full bg-[#D6247F] px-2.5 py-1 text-[0.625rem] text-white">
         <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
         Live
       </span>
     )
   }
-  if (match.status === 'done') return <span className="label rounded-full bg-navy px-2.5 py-1 text-[10px] text-white">Final score</span>
-  return <span className="label rounded-full bg-silver px-2.5 py-1 text-[10px] text-navy">Upcoming</span>
+  if (match.status === 'done') return <span className="label rounded-full bg-navy px-2.5 py-1 text-[0.625rem] text-white">Final score</span>
+  return <span className="label rounded-full bg-silver px-2.5 py-1 text-[0.625rem] text-navy">Upcoming</span>
 }
 
 export function MatchCard({ match, teams }: { match: Match; teams: Map<number, Team> }) {
@@ -41,7 +41,7 @@ export function MatchCard({ match, teams }: { match: Match; teams: Map<number, T
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="label text-[10px] text-navy/80">Table {match.table_no ?? '–'}</span>
+        <span className="label text-[0.625rem] text-navy/80">Table {match.table_no ?? '–'}</span>
         <StatusChip match={match} />
       </div>
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2" aria-hidden="true">

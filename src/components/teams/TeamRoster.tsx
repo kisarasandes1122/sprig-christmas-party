@@ -18,7 +18,7 @@ export function TeamRoster({ team, members, highlight, headingLevel: H = 'h2', c
   return (
     <article className={`overflow-hidden rounded-3xl border-2 border-navy bg-white shadow-[5px_5px_0_0_var(--color-navy)] ${className}`}>
       <header className="mirror-grid relative px-5 pt-4 pb-3" style={{ backgroundColor: team.color, color: ink }}>
-        <p className="label text-[10px] opacity-90">{team.name}</p>
+        <p className="label text-[0.625rem] opacity-90">{team.name}</p>
         <H className="font-display text-3xl leading-tight font-black italic">Team {team.leader}</H>
         <span
           className="absolute top-3 right-3 grid h-9 min-w-9 place-items-center rounded-full border-2 border-navy bg-white px-2 text-sm font-extrabold text-navy"
@@ -27,11 +27,11 @@ export function TeamRoster({ team, members, highlight, headingLevel: H = 'h2', c
           {members.length}
         </span>
       </header>
-      <ul className="divide-y divide-navy/10 px-5 py-2 text-[15px]">
+      <ul className="divide-y divide-navy/10 px-5 py-2 text-[0.9375rem]">
         <li className="flex items-center gap-2 py-1.5 font-bold">
           <span aria-hidden="true">★</span>
           <span className={highlight?.has(leader?.id ?? '') ? 'rounded bg-electric px-1.5 text-white' : ''}>{leader?.name ?? team.leader}</span>
-          <span className="label ml-auto text-[9px] text-navy/70">Leader</span>
+          <span className="label ml-auto text-[0.5625rem] text-navy/70">Leader</span>
         </li>
         {others.map((m) => (
           <li key={m.id} className="py-1.5">

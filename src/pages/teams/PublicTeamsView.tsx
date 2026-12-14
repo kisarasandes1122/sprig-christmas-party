@@ -93,7 +93,7 @@ export default function PublicTeamsView() {
             </div>
 
             <div className="mx-auto mt-8 flex max-w-3xl flex-col items-center gap-3 text-center">
-              <p className="label inline-flex items-center gap-2 text-[10px] text-navy/80">
+              <p className="label inline-flex items-center gap-2 text-[0.625rem] text-navy/80">
                 <span className={`inline-block h-2.5 w-2.5 rounded-full ${live ? 'bg-[#0E9F9A] motion-safe:animate-pulse' : 'bg-silver'}`} aria-hidden="true" />
                 {live ? 'Live: updates as people spin' : 'Refreshing every 20 seconds'}
               </p>

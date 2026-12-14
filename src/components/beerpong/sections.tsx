@@ -16,22 +16,22 @@ export function NowNextBanner({ matches, teams }: { matches: Match[]; teams: Tea
   const { now, next } = nowAndNext(matches)
   const line = (m: Match) => (
     <span key={m.id} className="inline-flex flex-wrap items-center gap-1.5">
-      <span className="label text-[10px] text-white/80">T{m.table_no}</span>
+      <span className="label text-[0.625rem] text-white/80">T{m.table_no}</span>
       <TeamChip team={teams.get(m.team_a ?? -1)} size="sm" />
       <span className="text-xs font-bold text-white/80">vs</span>
       <TeamChip team={teams.get(m.team_b ?? -1)} size="sm" />
-      {m.stage === 'final' && <span className="label text-[10px] text-white">· Final</span>}
+      {m.stage === 'final' && <span className="label text-[0.625rem] text-white">· Final</span>}
     </span>
   )
   return (
     <section aria-label="Now playing and up next" aria-live="polite" className="mirror-grid rounded-3xl border-2 border-navy bg-navy px-5 py-4 text-white shadow-[5px_5px_0_0_var(--color-electric)]">
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <p className="label text-[11px] text-[#FF8CC6]">● Now playing</p>
+          <p className="label text-[0.6875rem] text-[#FF8CC6]">● Now playing</p>
           <div className="mt-2 flex flex-col gap-2">{now.length ? now.map(line) : <span className="text-white/80">Both tables are free right now.</span>}</div>
         </div>
         <div>
-          <p className="label text-[11px] text-silver">Up next</p>
+          <p className="label text-[0.6875rem] text-silver">Up next</p>
           <div className="mt-2 flex flex-col gap-2">{next.length ? next.map(line) : <span className="text-white/80">Nothing waiting right now.</span>}</div>
         </div>
       </div>
@@ -49,7 +49,7 @@ export function StandingsTable({ standings, teams, groupDone }: { standings: Sta
       <table className="w-full text-left text-sm tabular-nums">
         <caption className="sr-only">Group standings, ranked by wins, then cup difference, head-to-head, cups for</caption>
         <thead>
-          <tr className="label border-b-2 border-navy text-[10px]">
+          <tr className="label border-b-2 border-navy text-[0.625rem]">
             <th scope="col" className="py-2 pr-2">#</th>
             <th scope="col" className="py-2 pr-2">Team</th>
             <th scope="col" className="py-2 px-1 text-center" title="Played"><abbr title="Played">P</abbr></th>
@@ -76,7 +76,7 @@ export function StandingsTable({ standings, teams, groupDone }: { standings: Sta
                     <span className="font-bold">Team {t?.leader}</span>
                     {leader && <span aria-label="leader">👑</span>}
                     {groupDone && s.tied && s.rank <= 2 && (
-                      <span className="label rounded-full bg-[#D99A00] px-2 py-0.5 text-[9px] text-navy">Tie: admin decides</span>
+                      <span className="label rounded-full bg-[#D99A00] px-2 py-0.5 text-[0.5625rem] text-navy">Tie: admin decides</span>
                     )}
                   </span>
                 </td>
@@ -127,7 +127,7 @@ export function FinalCard({ final, standings, teams }: { final: Match | null; st
             const won = champion != null && t?.id === champion
             return (
               <div key={i} className={`flex items-center justify-between gap-2 rounded-xl border-2 border-navy px-3 py-2 ${won ? 'bg-electric/10' : 'bg-cream'}`}>
-                <span className="label text-[9px] text-navy/70">{i === 0 ? '1st' : '2nd'}</span>
+                <span className="label text-[0.5625rem] text-navy/70">{i === 0 ? '1st' : '2nd'}</span>
                 <span className="min-w-0 flex-1">{t ? <TeamChip team={t} size="sm" /> : <span className="text-sm font-bold text-navy/60">TBD</span>}</span>
                 {final?.status === 'done' && <span className="font-display text-xl font-black italic tabular-nums">{score}</span>}
               </div>
