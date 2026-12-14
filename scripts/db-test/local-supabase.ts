@@ -3,7 +3,7 @@
  * uses, backed by a throwaway real Postgres with our migrations:
  *   - REST: GET /rest/v1/<table>?select=*&order=col.asc&col=eq.value
  *           POST /rest/v1/rpc/<function>   (run as the anon role, like prod)
- *   - Realtime: postgres_changes for public.attendees over WebSocket
+ *   - Realtime: postgres_changes for attendees, matches and photos over WebSocket
  *
  * Lets you click through the kiosk / live teams page without a Supabase
  * project. Run it, then start Vite pointed at it:
@@ -48,6 +48,10 @@ await db.admin.query(`
   end $$;
   create trigger _local_rt after insert or update or delete on public.attendees
     for each row execute function public._local_rt();
+  create trigger _local_rt after insert or update or delete on public.matches
+    for each row execute function public._local_rt();
+  create trigger _local_rt after insert or update or delete on public.photos
+    for each row execute function public._local_rt();
 `)
 await db.admin.query('listen local_rt')
 
@@ -88,8 +92,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const fn = rpc[1]
     const args = (await readBody(req)) as Record<string, unknown>
     const keys = Object.keys(args).filter((k) => IDENT.test(k))
-    const sql = `select to_jsonb(r) as j from public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) r`
+    const call = `public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')})`
     try {
+      const { rows: meta } = await db.admin.query('select bool_or(proretset) as set from pg_proc where proname = $1', [fn])
+      const sql = meta[0]?.set
+        ? `select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) as j from ${call} r`
+        : `select to_jsonb(r) as j from ${call} r`
       const { rows } = await anon.query(sql, keys.map((k) => args[k]))
       if (fn === 'assign_team' && dropAssigns > 0) {
         dropAssigns--
