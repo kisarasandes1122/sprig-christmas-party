@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { PageHeader } from '../components/PageHeader'
 import { PinGate } from '../components/PinGate'
 import { AdminBeerPong } from './admin/AdminBeerPong'
+import { AdminPhotos } from './admin/AdminPhotos'
 import { AdminTeams } from './admin/AdminTeams'
 
 const TABS = [
   { id: 'teams', label: 'Teams' },
   { id: 'beer-pong', label: 'Beer Pong' },
+  { id: 'photos', label: 'Photos' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -47,6 +49,7 @@ export default function AdminPage() {
               <div role="tabpanel" id={`panel-${tab}`}>
                 {tab === 'teams' && <AdminTeams pin={pin} lock={lock} />}
                 {tab === 'beer-pong' && <AdminBeerPong pin={pin} lock={lock} />}
+                {tab === 'photos' && <AdminPhotos pin={pin} lock={lock} />}
               </div>
             </>
           )}
