@@ -41,7 +41,7 @@ export function toApiError(err: PostgrestError | Error | unknown): ApiError {
   return new ApiError(msg || 'Something went wrong', 'unknown')
 }
 
-async function rpc<T>(promise: PromiseLike<{ data: T | null; error: PostgrestError | null }>): Promise<T> {
+export async function rpc<T>(promise: PromiseLike<{ data: T | null; error: PostgrestError | null }>): Promise<T> {
   let res: { data: T | null; error: PostgrestError | null }
   try {
     res = await promise

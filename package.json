@@ -14,12 +14,15 @@
     "og": "tsx scripts/render-og.ts",
     "test:db:simulate": "tsx scripts/db-test/simulate-teams.ts",
     "test:db:concurrency": "tsx scripts/db-test/concurrency-teams.ts",
-    "test:db": "npm run test:db:simulate && npm run test:db:concurrency && npm run test:db:beer-pong",
+    "test:db": "npm run test:db:simulate && npm run test:db:concurrency && npm run test:db:beer-pong && npm run test:db:photos",
     "local:backend": "tsx scripts/db-test/local-supabase.ts",
-    "test:db:beer-pong": "tsx scripts/db-test/beer-pong.ts"
+    "test:db:beer-pong": "tsx scripts/db-test/beer-pong.ts",
+    "test:db:photos": "tsx scripts/db-test/photos.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "heic-to": "^1.6.7",
+    "jszip": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.18.7"

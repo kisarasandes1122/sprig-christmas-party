@@ -41,9 +41,14 @@ export type Photo = {
   path: string
   thumb_path: string
   uploader_name: string | null
+  /** Full-image size in px (null for rows from before migration 0009). */
+  width: number | null
+  height: number | null
   hidden: boolean
   created_at: string
 }
+
+export type StorageUsage = { objects: number; bytes: number; original_bytes: number; thumb_bytes: number }
 
 export type TeamCount = { team_id: number; member_count: number }
 
@@ -84,7 +89,7 @@ export type Database = {
       attendees: Table<Attendee>
       matches: Table<Match>
       // Anon may insert only these columns (see 0002_rls_policies.sql).
-      photos: Table<Photo, { path: string; thumb_path: string; uploader_name?: string | null }>
+      photos: Table<Photo, { path: string; thumb_path: string; uploader_name?: string | null; width?: number | null; height?: number | null }>
     }
     Views: {
       team_counts: { Row: TeamCount; Relationships: [] }
@@ -105,6 +110,9 @@ export type Database = {
         Args: { p_pin: string; p_match_id: string; p_score_a: number; p_score_b: number; p_overtime?: boolean }
         Returns: Match
       }
+      admin_list_photos: { Args: { p_pin: string }; Returns: Photo[] }
+      set_photo_hidden: { Args: { p_pin: string; p_photo_id: string; p_hidden: boolean }; Returns: Photo }
+      admin_storage_usage: { Args: { p_pin: string }; Returns: StorageUsage[] }
       generate_final: {
         Args: { p_pin: string; p_force?: boolean; p_team_a?: number; p_team_b?: number }
         Returns: Match
