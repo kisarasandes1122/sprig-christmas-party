@@ -14,8 +14,9 @@
     "og": "tsx scripts/render-og.ts",
     "test:db:simulate": "tsx scripts/db-test/simulate-teams.ts",
     "test:db:concurrency": "tsx scripts/db-test/concurrency-teams.ts",
-    "test:db": "npm run test:db:simulate && npm run test:db:concurrency",
-    "local:backend": "tsx scripts/db-test/local-supabase.ts"
+    "test:db": "npm run test:db:simulate && npm run test:db:concurrency && npm run test:db:beer-pong",
+    "local:backend": "tsx scripts/db-test/local-supabase.ts",
+    "test:db:beer-pong": "tsx scripts/db-test/beer-pong.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
