@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed:roster": "tsx --env-file=.env.local scripts/seed-roster.ts",
+    "verify:security": "tsx --env-file=.env.local scripts/verify-security.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -23,6 +25,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.3"
   }
