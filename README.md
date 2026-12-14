@@ -116,17 +116,27 @@ It asks for the admin PIN (or reads `ADMIN_PIN` from the environment). Duplicate
 npm run verify:security
 ```
 
-It checks, using only the anon key: teams are readable; inserts into attendees/matches/teams fail; updates/deletes fail; settings are hidden; `verify_admin_pin` is true only for the right PIN; `require_admin` is not callable; a small JPEG uploads; it can't be deleted or overwritten; a 10 MB file, a non-image and a bad path are rejected. It leaves one tiny unlinked test JPEG in `party-photos/originals/`, which you can delete from the dashboard.
+It checks, using only the anon key (what any visitor has):
+
+- every table and the `team_counts` view refuse direct inserts, updates, upserts and deletes (the one allowed write is a photo insert with a valid path);
+- `settings` (the PIN hash) can't be read;
+- every admin function rejects a wrong, empty or missing PIN, and a 200 KB "PIN";
+- the bucket refuses PNGs, non-images, files over 5 MB and bad paths, and the public can't delete or overwrite files;
+- an uploader name with HTML comes back cleaned, and a hidden photo isn't returned by id, by path or in the list.
+
+It leaves a few tiny test rows and files; `npm run reset:event` removes them.
 
 ### 8. Deploy
 
-**Netlify:** *Add new site > Import an existing project*, pick the repo. Build settings come from `netlify.toml` (`npm run build`, publish `dist`, Node 22, SPA redirect). Under **Site configuration > Environment variables** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then **Deploy**.
+**Netlify:** *Add new site > Import an existing project*, pick the repo. Build settings come from `netlify.toml` (`npm run build`, publish `dist`, Node 22). Under **Site configuration > Environment variables** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then **Deploy**.
 
-**Cloudflare Pages:** *Workers & Pages > Create > Pages > Connect to Git*. Framework preset **Vite** (build `npm run build`, output `dist`). Add env vars `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `NODE_VERSION=22`. `public/_redirects` handles SPA routing.
+**Cloudflare Pages:** *Workers & Pages > Create > Pages > Connect to Git*. Framework preset **Vite** (build `npm run build`, output `dist`). Add env vars `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `NODE_VERSION=22`.
+
+The build writes the security headers (`_headers`), the SPA fallback and the themed 404 itself, for whichever host it runs on (see Phase 5, "Production deploy config"). Set `VITE_SUPABASE_URL` **before** the first build: the Content-Security-Policy only allows that one Supabase project.
 
 Also set `VITE_SITE_URL` to the production URL (e.g. `https://sprig-xmas.netlify.app`) so link previews get an absolute image URL. Netlify falls back to its own `URL` automatically.
 
-Env vars are baked in at build time, so **redeploy after changing them**. Then open `/admin` on the live site: the debug card should list the 5 teams.
+Env vars are baked in at build time, so **redeploy after changing them**. Then open `/teams` on the live site: the 5 teams should load.
 
 ## Phase 1: Foundation
 
@@ -373,3 +383,73 @@ Upload queue (`src/lib/uploadQueue.ts`):
   - the storage usage sums.
 - `npm test` covers the EXIF/JPEG header parser, resize maths, the rotate-by-hand decision, and the masonry layout (sticky columns, new photos on top, removal).
 - The browser checks are listed in `PROGRESS.md`.
+
+## Phase 5: Testing, hardening and launch
+
+The event-day plan is in [`RUNBOOK.md`](RUNBOOK.md); the manual device checks are in [`docs/DEVICE-CHECKLIST.md`](docs/DEVICE-CHECKLIST.md).
+
+> **PowerShell:** PowerShell swallows a bare `--`, so quote it to pass options through npm: `npm run load:photos '--' --users 5`. The examples below use bash/cmd syntax.
+
+### Database (`supabase/migrations/0010_hardening.sql`)
+
+Run it like the others (SQL Editor, in order). It adds:
+
+- **Name cleaning on the server:** HTML tags, control and zero-width characters stripped, whitespace collapsed. Guest names must be 1–60 characters after cleaning (anything over 1000 bytes is rejected before it's even parsed), and an import takes at most 500 names. Photo uploader names are cleaned the same way and cut to 40 characters. Check constraints stop any markup reaching the tables.
+- **`admin_reset_event`** (PIN + the confirmation phrase): deletes matches, photos and every guest, puts the 5 leaders back on their own teams, and keeps teams, settings and the PIN.
+- **Photo file purge window:** Supabase doesn't allow deleting Storage files with SQL, so the reset opens a 15-minute window in which the Storage API accepts deletes, **only for files no photo row uses** (hidden photos' files stay protected). The reset script closes the window when it's done; it also closes itself after 15 minutes.
+
+### Tests
+
+| Command | What it does | Where |
+|---|---|---|
+| `npm run test:db:hardening` | admin functions reject wrong/empty/missing PINs (and the list matches the database), name cleaning and limits, reset + purge rules | local embedded Postgres |
+| `npm run e2e` | Playwright: Home, Teams (kiosk unlock, wrong PIN, walk-in spin matches `/teams`), Beer Pong (schedule, results, standings, Final, champions), Photos (5 uploads, gallery, lightbox, admin hide; a real HEIC). Each test runs on **iPhone 13 (WebKit), Pixel 7 and desktop**. Fails on any page error or CSP violation. | builds the site and starts the local stand-in |
+| `E2E_BASE_URL=https://<site> E2E_ADMIN_PIN=… npm run e2e` | the same, against the deployed site | **writes test data**: run `npm run reset:event` afterwards, and never after beer pong has started (it regenerates the schedule) |
+
+First time only: `npx playwright install chromium webkit`.
+
+### Load and concurrency (against the real project)
+
+```bash
+npm run load:photos                    # 30 phones × 10 photos at once; fails on any error; reports times and storage
+npm run load:photos -- --users 5 --photos 4
+npm run load:teams                     # the Phase 3 race test over the API: every guest spun twice at once
+npm run dry-run                        # the whole day: reset, 30 guests spun, full schedule + Final, 300 photos, hide, reset
+```
+
+`dry-run` asks you to type `DRY RUN`, and `reset:event` asks for `RESET`; add `--yes` to skip in CI. All of them need `ADMIN_PIN` (asked for if not set). Each writes test data, so finish with `npm run reset:event -- roster.csv`.
+
+### Launch tools
+
+- **`npm run qr -- https://<site>`**: QR codes for `/photos`, `/teams` and the home page in `print/qr/` (SVG + 1600 px PNG, each decoded again to check it), and disco posters in `print/posters/`: A4 and A5 PDFs plus a PNG preview each ("Scan to add your photos 🪩", and so on). `print/` is git-ignored.
+- **`npm run reset:event [-- roster.csv] [--no-roster]`**: shows what will be deleted, asks for `RESET`, wipes guests, assignments, matches, photos **and their files**, re-imports the roster and checks that only the roster and the leaders are left. Without the right PIN nothing happens.
+- **`npm run export [-- folder]`**: `export/<date>/` with `teams.csv`, `attendees.csv`, `matches.csv`, `standings.csv`, `photos.csv` and `summary.json`, plus every original photo (hidden ones in `photos/hidden/`). Run it again to fetch only what's missing. CSV cells are protected against spreadsheet formula injection.
+- **Keep-alive** (`.github/workflows/keep-alive.yml`): every 3 days a GitHub Action makes one tiny read so the free project doesn't pause after 7 idle days. Add repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (Settings → Secrets and variables → Actions). It can also be run by hand (Actions → Keep Supabase awake → Run workflow). **If the project has paused anyway:** Supabase dashboard → the project → **Restore project** (a minute or two; data is kept). Disable the workflow after the event.
+
+### Production deploy config (`deploy.config.ts`)
+
+The build writes `dist/_headers`. On Netlify (not Cloudflare, which does SPA routing itself) it also writes `dist/_redirects` and a static themed `404.html`:
+
+- **Content-Security-Policy:** scripts only from the site itself (plus WebAssembly for the HEIC converter); connections only to the site and **your** Supabase project (HTTPS and WebSocket); images from the site, Supabase, `data:` and `blob:`; fonts and styles from the site and Google Fonts; frames only from Google Maps; no plugins, no framing of the site, forms only to itself.
+- `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (camera, microphone, location and payment off; the photo picker still opens the camera through the file input), `Cross-Origin-Opener-Policy` and HSTS.
+- **Caching:** hashed `/assets/*` and `/fonts/*` are immutable for a year; the link-preview image for a day; the calendar file for an hour. HTML is always revalidated, so a new deploy shows up on the next load (an old tab reloads itself once if a page chunk has gone).
+- **SPA fallback** to `index.html`, while a missing `/assets/…` file gets a real 404 rather than the app. Unknown pages show the themed "Lost the beat?" page.
+
+`vite preview` serves the same headers, so `npm run e2e` tests the real policy.
+
+### Hardening in the app
+
+- An **error boundary** around every page ("Something skipped a beat", with Try again and Reload), offline-aware messages, and one automatic reload when a deploy removed an old page chunk. Only the error message and a short stack are logged: never PINs, names or photo data.
+- A magenta **"You're offline"** strip on every page. Uploads pause while offline (without using up their retries) and resume by themselves.
+- The **kiosk** shows **"Connection lost, retrying…"** (with the hotspot / paper-list hint) as soon as the device goes offline, or when the live connection has been down for 4 s.
+- HEIC conversion uses heic-to's CSP build (no `eval`).
+
+### Performance
+
+- Heavy parts are separate chunks loaded only when needed: the kiosk wheel, the HEIC converter (3.2 MB), the zip library, the admin and beer-pong pages, and supabase-js itself (loaded on first use).
+- The photo wall starts its first request and downloads the first thumbnails while the app is still starting. The page renders without waiting on a Suspense fallback, and Realtime and the photo count wait until the first photos are on screen. The time label uses plain arithmetic (Colombo is UTC+5:30 all year) instead of `Intl`, which cost ~200 ms on a slow phone.
+- **Lighthouse (mobile, simulated, local production build):** Home 90–98; Photos 73–80 with a 300-photo wall; accessibility, best practices and SEO 100 on both. In a real browser at 4× CPU throttling the first photo paints at about 1.9 s (it was 2.0–3.0 s with a tenth of the photos). This machine benchmarks slow for Lighthouse (index ~1000), so measure the deployed site with [PageSpeed Insights](https://pagespeed.web.dev/) as well.
+
+### Big screens
+
+On wide landscape screens the kiosk and the beer-pong page size everything from the screen width (`html[data-big-screen]`, 1.4vw). Text then takes the same share of a projected image whatever the laptop's display scaling: at 1920×1080, guest names are 30 px, standings 24–40 px and labels at least 17 px. Phones and tablets are unchanged.
