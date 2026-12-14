@@ -36,9 +36,9 @@ export function Hero() {
         <DiscoBall size={260} width="clamp(150px, 42vw, 260px)" className="animate-float" />
 
         <h1 id="hero-title" className="mt-4 flex flex-col items-center sm:mt-6">
-          <span className="pill -rotate-3 text-sm sm:text-xl">Let&apos;s Get</span>
-          <ChromeText className="mt-2 block text-[clamp(4.2rem,19vw,11rem)] uppercase">Groovy</ChromeText>
-          <span className="pill mt-1 rotate-2 px-4 text-xs sm:text-lg">This</span>
+          <span className="pill -rotate-3 text-sm sm:text-xl">Let&apos;s Get</span>{' '}
+          <ChromeText className="mt-2 block text-[clamp(4.2rem,19vw,11rem)] uppercase">Groovy</ChromeText>{' '}
+          <span className="pill mt-1 rotate-2 px-4 text-xs sm:text-lg">This</span>{' '}
           <span className="script-text -mt-1 block -rotate-6 text-[clamp(3.6rem,17vw,8.5rem)] sm:-mt-2">
             Christmas!
           </span>
