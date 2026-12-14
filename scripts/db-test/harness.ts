@@ -41,7 +41,7 @@ export type TestDb = {
 
 export async function startTestDb(port = 54000 + Math.floor(Math.random() * 1000)): Promise<TestDb> {
   const dir = mkdtempSync(join(tmpdir(), 'sprig-pg-'))
-  const server = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'postgres', port, persistent: false, onLog: () => {} })
+  const server = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'postgres', port, persistent: false, initdbFlags: ['--encoding=UTF8', '--locale=C'], onLog: () => {} })
   await server.initialise()
   await server.start()
 
