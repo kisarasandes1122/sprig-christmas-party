@@ -1,63 +1,71 @@
-import { useEffect, useState } from 'react'
-import { EVENT } from '../config/event'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { EVENT_END_MS, EVENT_START_MS } from '../config/event'
+import { useNow } from '../hooks/useNow'
+import { countdownParts, partyPhase } from '../lib/time'
 
-type Parts = { days: number; hours: number; minutes: number; seconds: number }
-
-function partsUntil(target: number, now: number): Parts | null {
-  const diff = target - now
-  if (diff <= 0) return null
-  const s = Math.floor(diff / 1000)
-  return {
-    days: Math.floor(s / 86400),
-    hours: Math.floor((s % 86400) / 3600),
-    minutes: Math.floor((s % 3600) / 60),
-    seconds: s % 60,
-  }
+function Message({ children }: { children: ReactNode }) {
+  return (
+    <div className="chrome-tile mx-auto max-w-lg px-6 py-6 text-center" role="status">
+      {children}
+    </div>
+  )
 }
 
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs)
-    return () => window.clearInterval(id)
-  }, [intervalMs])
-  return now
-}
-
+/**
+ * Countdown to the party start. Three states: before (ticking tiles),
+ * live (10:00 to 16:00 Colombo), after (thank-you + photos link).
+ * Uses absolute instants, so it's right in any device timezone.
+ */
 export function Countdown() {
   const now = useNow()
-  const start = Date.parse(EVENT.startsAt)
-  const end = Date.parse(EVENT.endsAt)
-  const parts = partsUntil(start, now)
+  const phase = partyPhase(now, EVENT_START_MS, EVENT_END_MS)
 
-  if (!parts) {
-    const live = now < end
+  if (phase === 'live') {
     return (
-      <p className="label rounded-full border-2 border-navy bg-white px-5 py-3 text-center text-navy shadow-[4px_4px_0_0_var(--color-navy)]">
-        {live ? 'The party is on! Get down to the dance floor' : 'Thanks for grooving with us!'}
-      </p>
+      <Message>
+        <p className="font-display text-3xl font-black text-navy italic sm:text-5xl">
+          The party is ON! <span aria-hidden="true">🪩</span>
+        </p>
+        <p className="label mt-3 text-navy">Get down to the dance floor</p>
+      </Message>
     )
   }
 
+  if (phase === 'after') {
+    return (
+      <Message>
+        <p className="font-display text-3xl font-black text-navy italic sm:text-4xl">Thanks for grooving with us!</p>
+        <p className="mt-2 font-medium text-navy">What a night. Relive it in the photo dump.</p>
+        <Link to="/photos" className="btn-primary mt-5">
+          See the photos
+        </Link>
+      </Message>
+    )
+  }
+
+  const p = countdownParts(now, EVENT_START_MS)
   const cells: [string, number][] = [
-    ['Days', parts.days],
-    ['Hours', parts.hours],
-    ['Mins', parts.minutes],
-    ['Secs', parts.seconds],
+    ['Days', p.days],
+    ['Hours', p.hours],
+    ['Mins', p.minutes],
+    ['Secs', p.seconds],
   ]
 
   return (
-    <div role="timer" aria-label="Countdown to the party">
-      <ul className="grid grid-cols-4 gap-2 sm:gap-3">
+    <div>
+      <p className="label mb-3 text-center text-navy">The countdown is on</p>
+      {/* Screen readers get one tidy sentence instead of four ticking numbers. */}
+      <p className="sr-only">
+        {p.days} days, {p.hours} hours and {p.minutes} minutes until the party.
+      </p>
+      <ul className="grid grid-cols-4 gap-2 sm:gap-4" aria-hidden="true">
         {cells.map(([label, value]) => (
-          <li
-            key={label}
-            className="flex flex-col items-center rounded-2xl border-2 border-navy bg-white px-2 py-3 shadow-[4px_4px_0_0_var(--color-navy)] sm:px-4"
-          >
-            <span className="font-display text-3xl font-black italic text-electric tabular-nums sm:text-5xl">
+          <li key={label} className="chrome-tile flex flex-col items-center px-1 py-3 sm:py-5">
+            <span className="font-display text-[2rem] leading-none font-black text-navy tabular-nums italic sm:text-6xl">
               {String(value).padStart(2, '0')}
             </span>
-            <span className="label mt-1 text-[10px] text-navy sm:text-xs">{label}</span>
+            <span className="label mt-2 text-[10px] text-navy sm:text-xs">{label}</span>
           </li>
         ))}
       </ul>
