@@ -5,24 +5,8 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# SPA fallback so React Router deep links work on refresh.
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
-
-[[headers]]
-  for = "/*.ics"
-  [headers.values]
-    Content-Type = "text/calendar; charset=utf-8"
-    Content-Disposition = "inline; filename=\"sprig-christmas-party.ics\""
-
-[[headers]]
-  for = "/fonts/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+# Headers, redirects (SPA fallback) and the static 404 page are generated at
+# build time into dist/_headers, dist/_redirects and dist/404.html by
+# deploy.config.ts, so the Content Security Policy can name your exact
+# Supabase project. Set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (and
+# VITE_SITE_URL) in Site settings > Environment variables.

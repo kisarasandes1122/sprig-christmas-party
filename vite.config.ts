@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { deployConfigPlugin, previewHeadersPlugin } from './deploy.config'
 import { eventIcs, ICS_FILENAME } from './src/config/event'
 
 /**
@@ -14,6 +15,25 @@ function siteUrl(): string {
 }
 
 /** Fills %SITE_URL% in index.html. */
+/**
+ * Opens the connection to Supabase while the app's JS is still loading, so the
+ * first data request and the first photos start sooner. Two hints: fetch()
+ * uses CORS connections, <img> doesn't, and the browser keeps them apart.
+ */
+function preconnectPlugin(supabaseUrl: string | undefined): Plugin {
+  return {
+    name: 'supabase-preconnect',
+    transformIndexHtml() {
+      if (!supabaseUrl) return
+      const href = new URL(supabaseUrl).origin
+      return [
+        { tag: 'link', attrs: { rel: 'preconnect', href, crossorigin: '' }, injectTo: 'head' },
+        { tag: 'link', attrs: { rel: 'preconnect', href }, injectTo: 'head' },
+      ]
+    },
+  }
+}
+
 function siteUrlPlugin(): Plugin {
   return {
     name: 'site-url',
@@ -45,6 +65,9 @@ function icsPlugin(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), siteUrlPlugin(), icsPlugin()],
+export default defineConfig(({ mode }) => {
+  const supabaseUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL
+  return {
+    plugins: [react(), tailwindcss(), siteUrlPlugin(), preconnectPlugin(supabaseUrl), icsPlugin(), deployConfigPlugin(supabaseUrl), previewHeadersPlugin(supabaseUrl)],
+  }
 })
