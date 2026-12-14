@@ -4,7 +4,7 @@
  *
  *   npm run verify:security        # asks for the admin PIN
  *
- * Side effect: leaves one tiny test JPEG in party-photos/full/ (anon can't
+ * Side effect: leaves one tiny test JPEG in party-photos/originals/ (anon can't
  * delete it, which is the point). It isn't linked from the photos table, so
  * it never shows on the site. Delete it from the dashboard if you like.
  */
@@ -56,7 +56,7 @@ async function main() {
   check('anon cannot insert photo row with a bad path', !!hiddenPhoto.error, hiddenPhoto.error?.message)
 
   const preHidden = await raw.from('photos').insert({
-    path: `full/${randomUUID()}.jpg`,
+    path: `originals/${randomUUID()}.jpg`,
     thumb_path: `thumbs/${randomUUID()}.jpg`,
     hidden: true,
   })
@@ -77,7 +77,7 @@ async function main() {
   check('admin_import_attendees rejects a wrong PIN', !!badImport.error, badImport.error?.message)
 
   console.log('\n-- Storage --')
-  const name = `full/${randomUUID()}.jpg`
+  const name = `originals/${randomUUID()}.jpg`
   const up = await db.storage.from(BUCKET).upload(name, new Blob([TINY_JPEG], { type: 'image/jpeg' }), {
     contentType: 'image/jpeg',
     upsert: false,
@@ -98,7 +98,7 @@ async function main() {
 
   const big = await db.storage
     .from(BUCKET)
-    .upload(`full/${randomUUID()}.jpg`, new Blob([new Uint8Array(10 * 1024 * 1024)], { type: 'image/jpeg' }), {
+    .upload(`originals/${randomUUID()}.jpg`, new Blob([new Uint8Array(10 * 1024 * 1024)], { type: 'image/jpeg' }), {
       contentType: 'image/jpeg',
       upsert: false,
     })
@@ -106,13 +106,13 @@ async function main() {
 
   const txt = await db.storage
     .from(BUCKET)
-    .upload(`full/${randomUUID()}.jpg`, new Blob(['hello'], { type: 'text/plain' }), { contentType: 'text/plain' })
+    .upload(`originals/${randomUUID()}.jpg`, new Blob(['hello'], { type: 'text/plain' }), { contentType: 'text/plain' })
   check('non-image upload is rejected', !!txt.error, txt.error?.message)
 
   const badName = await db.storage
     .from(BUCKET)
     .upload(`random/${randomUUID()}.jpg`, new Blob([TINY_JPEG], { type: 'image/jpeg' }), { contentType: 'image/jpeg' })
-  check('upload outside full/ or thumbs/ is rejected', !!badName.error, badName.error?.message)
+  check('upload outside originals/ or thumbs/ is rejected', !!badName.error, badName.error?.message)
 
   console.log(`\n${failures === 0 ? 'All checks passed.' : `${failures} check(s) FAILED.`}`)
   process.exit(failures === 0 ? 0 : 1)
