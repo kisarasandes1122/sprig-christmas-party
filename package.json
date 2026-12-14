@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "seed:roster": "tsx --env-file=.env.local scripts/seed-roster.ts",
-    "verify:security": "tsx --env-file=.env.local scripts/verify-security.ts"
+    "verify:security": "tsx --env-file=.env.local scripts/verify-security.ts",
+    "test": "tsx --test src/lib/time.test.ts",
+    "og": "tsx scripts/render-og.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

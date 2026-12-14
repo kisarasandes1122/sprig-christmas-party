@@ -14,5 +14,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["scripts", "src/lib/database.types.ts"]
+  "include": ["scripts", "src/lib/database.types.ts", "src/**/*.test.ts"]
 }
