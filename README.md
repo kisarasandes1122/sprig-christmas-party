@@ -23,6 +23,8 @@ npm run dev
 | `npm run verify:security` | Run the Phase 1 security checks against your Supabase project  |
 | `npm test`                | Countdown/timezone and .ics unit tests                         |
 | `npm run og`              | Re-render `public/og-image.jpg` from `scripts/og/og.html`      |
+| `npm run test:db`         | Team balance simulation + concurrency test on a local Postgres |
+| `npm run local:backend`   | Local stand-in for Supabase, for clicking through the kiosk     |
 
 ## Project layout
 
@@ -59,7 +61,7 @@ roster.csv                one name per line (sample placeholders)
 
 ### 2. Run the migrations
 
-**Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to `0006`), then run `supabase/seed.sql`.
+**Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to `0007`), then run `supabase/seed.sql`.
 
 **Option B, Supabase CLI:**
 
@@ -164,3 +166,96 @@ Env vars are baked in at build time, so **redeploy after changing them**. Then o
 - The chrome headline shadow is a text layer rather than a CSS filter. Filters on very large text were the main paint cost on throttled mobile.
 - Small text on cream uses `electric-ink` (#1A4FE0, 5.3:1) because electric blue is only 4.27:1 on cream. Electric blue stays for icons, buttons and large text.
 - Link previews: `og-image.jpg` (1200x630, 116 KB, under WhatsApp's ~300 KB limit) plus OG and Twitter tags in `index.html`.
+
+## Phase 3: Team divider
+
+At the entrance each guest spins a wheel of the five leaders. The **server picks the team**; the wheel only reveals it.
+
+### How balance works (`supabase/migrations/0007_team_assignment.sql`)
+
+`assign_team(pin, attendee_id)` runs as one transaction:
+
+1. `require_admin(pin)`.
+2. `pg_advisory_xact_lock(7270001)`, so concurrent kiosks queue up one at a time. Every function that changes team membership takes the same lock.
+3. If the guest already has a team, it raises `already assigned` with the existing team id in `DETAIL`, so spinning twice never changes a team.
+4. Counts each team (leaders included).
+5. Picks at random among the teams with the **minimum** count.
+6. Sets `team_id` and `checked_in_at`, then returns the team, the eligible team ids and the counts.
+
+Teams start at 1/1/1/1/1 (the leaders). Each person only ever joins a smallest team, so sizes never differ by more than one, whatever the arrival order or final headcount: 25 guests gives 5/5/5/5/5, 27 gives 6/6/5/5/5, and 30 gives 6/6/6/6/6.
+
+Also in 0007, all PIN-protected and taking the same lock:
+- `add_walkin`: trims and collapses spaces, and rejects duplicate names regardless of capitals.
+- `admin_reassign` and `admin_unassign`.
+- `admin_reset_teams`: clears guests' teams and check-ins; leaders keep their teams.
+- `admin_remove_attendee`.
+- The `team_counts` view.
+
+Manual moves can unbalance teams. The admin page shows a warning, and later spins even them out again.
+
+### Kiosk: `/teams?mode=kiosk`
+
+- Locked behind the admin PIN. Once accepted, the PIN is kept in **sessionStorage** for that tab only (never localStorage), and every action re-checks it on the server.
+- The flow: search your name, or tap "I'm not on the list" to add a walk-in. Then press **SPIN**:
+  1. `assign_team` is called first.
+  2. The wheel turns 5 or 6 full rotations over 4 to 6 s, easing out to a random point inside the winning slice.
+  3. Confetti, then the reveal card with the team roster.
+  4. It goes back to the name list after 8 s, or on a tap.
+- Slices for teams that are one person ahead are greyed out ("FULL") for that round.
+- Tick and fanfare sounds are generated in the browser, with a mute toggle. Sound is off by default on touch devices.
+- **Errors:** a network failure shows "Try again". Retrying is always safe. If the first call did go through, the retry gets `already assigned` and the wheel reveals that same team.
+- Under reduced motion, the wheel jumps straight to the result with no confetti.
+
+Tip for the entrance: open the kiosk on a tablet or laptop, unlock it, and add it to the home screen or go full-screen.
+
+### Public teams page: `/teams`
+
+- Five team cards, with the leader first and members A to Z.
+- "Find my team" search, the "23 of 28 checked in" progress line and the balance explainer.
+- Updates live through Supabase Realtime (`postgres_changes` on `attendees`). If the socket drops, it checks every 20 s and catches up on reconnect.
+
+### Admin: `/admin`
+
+After the PIN:
+- Team sizes with a balance check.
+- Add names (one per line; duplicates skipped).
+- A roster with a team drop-down per person (move someone, or "No team" to unassign; leaders are locked).
+- Remove someone, with a confirm dialog.
+- **Reset teams**, with a confirm dialog, for after a rehearsal.
+
+The Phase 1 debug card is gone.
+
+### Tests
+
+`npm run test:db` starts a throwaway **real PostgreSQL 17** (the `embedded-postgres` package), with stand-ins for Supabase's roles and storage tables. It applies every migration plus the seed and calls the functions as the `anon` role, like the browser does.
+
+- `scripts/db-test/simulate-teams.ts` covers every headcount from 20 to 30, 200 random arrival orders each (44,000 check-ins). It asserts:
+  - max minus min team size is at most 1 after **every** check-in;
+  - the chosen team was at the minimum;
+  - the exact 25, 27 and 30 splits;
+  - spinning twice never changes a team;
+  - a wrong PIN is rejected;
+  - the random pick covers all eligible teams.
+- `scripts/db-test/concurrency-teams.ts` runs 50 rounds on 10 separate connections. Each round fires 20 simultaneous `assign_team` calls (every guest spun twice at once). It asserts:
+  - exactly one success per guest, with the rest getting `already assigned`;
+  - the stored team matches the winning call;
+  - teams stay balanced.
+
+  With the advisory lock removed, this test fails straight away ("assigned twice"), so it really does catch the race.
+- `npm test` also checks the wheel maths: 10,000 random spins all land inside the requested slice, away from its edges.
+
+### Trying it locally without Supabase
+
+```powershell
+npm run local:backend
+```
+
+Then, in a second terminal:
+
+```powershell
+$env:VITE_SUPABASE_URL='http://127.0.0.1:54321'; $env:VITE_SUPABASE_ANON_KEY='local'; npm run dev
+```
+
+This is a small stand-in for Supabase's REST, RPC and Realtime APIs, running on the same local Postgres and migrations, with 23 sample guests. Its admin PIN is `test-pin-1977`. Data is wiped when it stops. Open `/teams` in one tab and `/teams?mode=kiosk` in another to watch live updates.
+
+**Windows note:** if `embedded-postgres` fails with exit code `3221225734`, the project path is too long for Postgres' DLLs. Run it from a short path instead, for example a directory junction (`New-Item -ItemType Junction C:\gx -Target <project>`, then `cd C:\gx`), with `$env:NODE_OPTIONS='--preserve-symlinks --preserve-symlinks-main'`.

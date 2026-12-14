@@ -43,11 +43,34 @@ Event: Friday 18 December 2026. Last updated: 14 December 2026.
 - [ ] Share the deployed link in WhatsApp and Slack to confirm the preview card (needs `VITE_SITE_URL` / Netlify `URL`)
 - [ ] Confirm `VENUE_ADDRESS` finds the right place (the map search currently lands on "Tilapiya Colombo | BYOB Restaurant")
 
+## Phase 3: Team divider
+
+### Done
+- [x] Migration 0007: `assign_team` (advisory lock, min-count random pick, already-assigned guard), `add_walkin`, `admin_reassign`, `admin_unassign`, `admin_reset_teams`, `admin_remove_attendee`, `team_counts` view
+- [x] Kiosk `/teams?mode=kiosk`: PIN gate (sessionStorage), name search, walk-ins, SVG wheel with greyed full teams, server-first spin, reveal with confetti and roster, 8 s auto-reset, optional sound
+- [x] Public `/teams`: live team cards (Realtime + polling fallback), "Find my team", progress line, balance explainer
+- [x] Admin `/admin`: sizes and balance check, add names, reassign/unassign, remove, reset with confirm dialog; Phase 1 debug card removed
+- [x] Balance simulation on real Postgres 17: N = 20 to 30, 200 runs each, 44,000 check-ins, spread never above 1; 25 gives 5/5/5/5/5, 27 gives 6/6/5/5/5, 30 gives 6/6/6/6/6
+- [x] Concurrency: 50 rounds x 20 simultaneous calls on 10 connections, no double assignment, balance held. The test fails without the lock.
+- [x] Browser, using the local backend stand-in:
+  - wheel stopped on the server-chosen team in 14 of 14 spins (8 desktop, 6 at 375 px), never on a greyed slice
+  - a second tab updated live without a refresh
+  - lost response and app-level network error, then retry: same team, no double assignment
+  - walk-in duplicate rejected
+  - every admin action works
+- [x] Teams and Admin pages lazy-loaded, so the home page bundle stays at 290 kB (supabase-js only loads on data pages)
+
+### To check on the real project
+- [ ] Run `0007_team_assignment.sql` in Supabase, then `npm run verify:security`
+- [ ] Spin on the actual entrance device (tablet/phone) and watch `/teams` on a second phone over mobile data
+- [ ] Do a rehearsal, then **Reset teams** in Admin before guests arrive
+
 ## Notes for later phases
 - Remove the `/admin` debug card.
 - `settings` has no public read policy. If kiosk state must be public, add a narrow policy or a public function that returns only kiosk keys, never `admin_pin_hash`.
 - Hiding a photo sends no Realtime event to the public (RLS filters it out). Clients should refetch or poll, or use a broadcast channel, to drop hidden photos.
 - Hidden photos' files stay reachable by direct URL (public bucket). An admin delete function would be needed to remove them.
 - `verify_admin_pin` has no rate limit. Use a strong PIN.
-- Team names in `seed.sql` are placeholders.
+- Team names in `seed.sql` are placeholders (they now show on the wheel and team cards).
+- Admin reassign/unassign can deliberately unbalance teams; the admin page warns and later spins even them out again.
 - Local Node is 22.11; Vite 8 needs 22.12+. Builds work after `npm install --no-save` of the Windows rolldown/oxlint binaries (they disappear on the next `npm install`). Upgrading Node fixes this for good.
