@@ -454,4 +454,4 @@ The build writes `dist/_headers`. On Netlify (not Cloudflare, which does SPA rou
 
 ### Big screens
 
-On wide landscape screens the kiosk and the beer-pong page size everything from the screen width (`html[data-big-screen]`, 1.4vw). Text then takes the same share of a projected image whatever the laptop's display scaling: at 1920×1080, guest names are 30 px, standings 24–40 px and labels at least 17 px. Phones and tablets are unchanged.
+On wide landscape screens the kiosk and the beer-pong projector view (`/beer-pong?mode=screen`) size everything from the screen width (`html[data-big-screen]`, 1.4vw). Text then takes the same share of a projected image whatever the laptop's display scaling: at 1920×1080, guest names are 30 px, standings 24–40 px and labels at least 17 px. Phones and tablets are unchanged. Plain `/beer-pong` stays normal size, so it doesn't look zoomed in on guests' laptops.

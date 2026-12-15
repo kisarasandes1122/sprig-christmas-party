@@ -2,7 +2,7 @@
 
 **Fri 18 Dec 2026, 10:00–16:00, Tilapiya, Colombo · 25–30 people · Teams led by Kaush, Chris, Sajith, Lihini, Salmi**
 
-Site: `https://<your-site>` · Admin: `/admin` (needs the admin PIN, which isn't written down anywhere in the repo) · Kiosk: `/teams?mode=kiosk` · Projector: `/beer-pong` and `/photos?mode=slideshow`
+Site: `https://<your-site>` · Admin: `/admin` (needs the admin PIN, which isn't written down anywhere in the repo) · Kiosk: `/teams?mode=kiosk` · Projector: `/beer-pong?mode=screen` and `/photos?mode=slideshow`
 
 ## T-1 (Thursday 17 Dec)
 
@@ -11,7 +11,7 @@ Site: `https://<your-site>` · Admin: `/admin` (needs the admin PIN, which isn't
 - [ ] **Test data wiped and real roster loaded.** `npm run reset:event -- roster.csv`, type `RESET`, wait for **"Clean. Ready for the party."** (anything else: run it again).
 - [ ] **QR posters printed.** `npm run qr -- https://<your-site>`, then print `print/posters/photos-A4.pdf` (×2–3) and `teams-A4.pdf`. **Scan each one with a phone.**
 - [ ] **Kiosk laptop:** Chrome open on `/teams?mode=kiosk`, unlocked with the PIN, Sound on. Test one spin **on the venue Wi-Fi or your phone hotspot**, then remove that test guest in Admin → Teams (**Remove**). Zoom 100%, F11 for full screen, sleep set to *Never*.
-- [ ] **Projector laptop** (can be the same one): `/beer-pong` and `/photos?mode=slideshow` open in tabs.
+- [ ] **Projector laptop** (can be the same one): `/beer-pong?mode=screen` and `/photos?mode=slideshow` open in tabs.
 - [ ] **Pack:** both chargers, HDMI adapter, phone hotspot ready, **printed roster (2 copies)**, a pen.
 
 ## On the day
@@ -21,7 +21,7 @@ Site: `https://<your-site>` · Admin: `/admin` (needs the admin PIN, which isn't
 | 09:15 | Set up: kiosk at the door, projector on, QR posters up, check Wi-Fi | Organiser |
 | 10:00 | **Check-in spins**: each guest finds their name on the kiosk and spins | Kiosk; one helper nearby |
 | ~10:45 | Late arrivals: **"I'm not on the list"** on the kiosk adds and spins them | Kiosk |
-| 11:00 | **Beer pong starts.** Admin → Beer Pong → **Generate schedule** (5 rounds, 2 tables, 1 team rests each round) | Projector: `/beer-pong` |
+| 11:00 | **Beer pong starts.** Admin → Beer Pong → **Generate schedule** (5 rounds, 2 tables, 1 team rests each round) | Projector: `/beer-pong?mode=screen` |
 | 11:00–14:30 | Per game: **Mark live**, then after the game, enter score → **Save result**. Standings update live. | Score-keeper's phone on `/admin#beer-pong` |
 | ~14:30 | **Final:** **Generate Final** (top 2), play, save result → champions screen on every device | Projector |
 | 15:00 | **Slideshow**: `/photos?mode=slideshow` on the projector (new photos appear as "Just in") | Projector |

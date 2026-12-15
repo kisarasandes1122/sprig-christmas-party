@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { MatchCard } from '../components/beerpong/parts'
 import { ChampionsOverlay, FinalCard, NowNextBanner, StandingsTable } from '../components/beerpong/sections'
 import { PageHeader } from '../components/PageHeader'
@@ -10,7 +11,9 @@ import { fetchBeerPong, finalMatch, groupComplete, groupRounds, winnerOf } from 
 const SEEN_KEY = 'sprig-champions-seen'
 
 export default function BeerPongPage() {
-  useBigScreen() // readable on the projector
+  // Projector view only (/beer-pong?mode=screen): normal size everywhere else.
+  const [params] = useSearchParams()
+  useBigScreen(params.get('mode') === 'screen')
   const { status, data, error, live, reload } = useLiveQuery(fetchBeerPong, ['matches'])
   const teams = useMemo(() => new Map((data?.teams ?? []).map((t) => [t.id, t])), [data?.teams])
   const matches = useMemo(() => data?.matches ?? [], [data?.matches])
