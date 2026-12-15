@@ -134,7 +134,7 @@ Event: Friday 18 December 2026. Last updated: 15 December 2026.
 - [x] `RUNBOOK.md`, `docs/DEVICE-CHECKLIST.md`
 
 ### To check on the real project / devices
-- [ ] Run `0010_hardening.sql`; then `npm run verify:security`
+- [ ] Run `0010_hardening.sql` and `0011_explicit_read_grants.sql` (the live project showed "permission denied for table attendees": newer Supabase projects don't grant table access automatically; the local test database now behaves the same); then `npm run verify:security`
 - [ ] Deploy with `VITE_SUPABASE_URL` set (the CSP is built for that project); check the response headers on the live site
 - [ ] `E2E_BASE_URL=… E2E_ADMIN_PIN=… npm run e2e` against the deployed site, **then `npm run reset:event`**
 - [ ] `npm run load:teams`, then `npm run dry-run` on the real project (counts against the 5 GB/month egress: ~120 MB up plus whatever the slideshow pulls), then `npm run reset:event -- roster.csv`

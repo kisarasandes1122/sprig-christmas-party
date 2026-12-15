@@ -20,7 +20,9 @@ const SUPABASE_STUB = `
   create role authenticated nologin;
   create schema extensions;
   grant usage on schema public, extensions to anon, authenticated;
-  alter default privileges in schema public grant all on tables to anon, authenticated;
+  -- Like newer Supabase projects: NO automatic table privileges for the API
+  -- roles, so a missing grant in a migration fails here too (it once only
+  -- showed up on a real project: "permission denied for table attendees").
   alter default privileges in schema public grant all on functions to anon, authenticated;
   create schema storage;
   grant usage on schema storage to anon, authenticated;

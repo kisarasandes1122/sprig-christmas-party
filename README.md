@@ -63,6 +63,8 @@ roster.csv                one name per line (sample placeholders)
 
 **Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to the highest number), then run `supabase/seed.sql`.
 
+Don't skip `0011_explicit_read_grants.sql`: newer Supabase projects no longer give the public role read access to new tables automatically. Without it the site shows "permission denied for table attendees" (and `401 Unauthorized` in the browser console).
+
 **Option B, Supabase CLI:**
 
 ```bash

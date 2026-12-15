@@ -33,6 +33,12 @@ async function main() {
   console.log('\n-- Reads --')
   const teams = await db.from('teams').select('*').order('sort_order')
   check('anon can read 5 teams', !teams.error && teams.data?.length === 5, teams.error?.message ?? `${teams.data?.length} rows`)
+  // Every table and view the site reads. A missing grant shows up as
+  // "permission denied for table …" (migration 0011).
+  for (const table of ['attendees', 'matches', 'photos', 'team_counts'] as const) {
+    const r = await raw.from(table).select('*').limit(1)
+    check(`anon can read ${table}`, !r.error, r.error?.message ?? '')
+  }
 
   const settings = await raw.from('settings').select('*')
   check('anon cannot read settings', !!settings.error || settings.data?.length === 0, settings.error?.message ?? `${settings.data?.length} rows`)
