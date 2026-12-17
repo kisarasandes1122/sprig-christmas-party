@@ -61,7 +61,7 @@ function Kiosk({ pin, lock }: { pin: string; lock: () => void }) {
   const wheel = useRef<TeamWheelHandle>(null)
   const busy = useRef(false)
 
-  const unassigned = useMemo(() => attendees.filter((a) => !a.team_id && !a.is_leader).sort(byName), [attendees])
+  const unassigned = useMemo(() => attendees.filter((a) => !a.team_id).sort(byName), [attendees])
   const matches = useMemo(() => unassigned.filter((a) => matchesName(a.name, query)), [unassigned, query])
   const checkedIn = attendees.filter((a) => a.team_id != null).length
 
@@ -403,7 +403,7 @@ function Reveal(props: {
         </p>
         <h2 id="reveal-title" className="mt-2 mb-4">
           <ChromeText as="span" className="text-[clamp(2.2rem,9vw,3.6rem)] leading-[1.05]">
-            {`Welcome to Team ${team.leader}!`}
+            {`Welcome to ${team.name}!`}
           </ChromeText>
         </h2>
         <TeamRoster team={team} members={members} highlight={new Set([person.id])} className="text-left" />

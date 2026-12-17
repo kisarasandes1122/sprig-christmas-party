@@ -10,7 +10,7 @@ export function TeamChip({ team, size = 'md', dim = false }: { team?: Team; size
       className={`inline-flex max-w-full items-center truncate rounded-full border-2 border-navy font-extrabold ${sizes[size]} ${dim ? 'opacity-60' : ''}`}
       style={{ background: team.color, color: inkOn(team.color) }}
     >
-      Team {team.leader}
+      {team.name}
     </span>
   )
 }
@@ -36,7 +36,7 @@ export function MatchCard({ match, teams }: { match: Match; teams: Map<number, T
   return (
     <article
       className={`rounded-2xl border-2 border-navy bg-white p-3.5 ${match.status === 'live' ? 'live-glow' : 'shadow-[4px_4px_0_0_var(--color-navy)]'}`}
-      aria-label={`${a ? `Team ${a.leader}` : 'TBD'} versus ${b ? `Team ${b.leader}` : 'TBD'}, table ${match.table_no ?? '?'}, ${
+      aria-label={`${a ? `${a.name}` : 'TBD'} versus ${b ? `${b.name}` : 'TBD'}, table ${match.table_no ?? '?'}, ${
         done ? `final score ${match.score_a} to ${match.score_b}` : match.status === 'live' ? 'playing now' : 'upcoming'
       }`}
     >

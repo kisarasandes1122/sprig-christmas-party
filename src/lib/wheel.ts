@@ -38,3 +38,22 @@ export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
 export function spinDurationMs(rand = Math.random()) {
   return 4000 + rand * 2000
 }
+
+/**
+ * Team name on a wedge: up to two lines (split at the most even word break),
+ * with the font shrunk so the longest line fits the ~60-unit wide wedge.
+ */
+export function wheelLabel(name: string): { lines: string[]; size: number } {
+  const words = name.trim().split(/\s+/)
+  let lines = [name.trim()]
+  if (words.length > 1 && name.length > 9) {
+    let best = 1
+    for (let i = 1; i < words.length; i++) {
+      const diff = (w: number) => Math.abs(words.slice(0, w).join(' ').length - words.slice(w).join(' ').length)
+      if (diff(i) < diff(best)) best = i
+    }
+    lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')]
+  }
+  const longest = Math.max(...lines.map((l) => l.length))
+  return { lines, size: Math.max(6.5, Math.min(17, 105 / longest)) }
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { easeOutCubic, landingRotation, norm, sliceDeg, sliceUnderPointer } from './wheel'
+import { easeOutCubic, landingRotation, norm, sliceDeg, sliceUnderPointer, wheelLabel } from './wheel'
 
 test('slice under pointer at rest and after whole turns', () => {
   assert.equal(sliceUnderPointer(0, 5), 0)
@@ -39,4 +39,18 @@ test('ease-out cubic', () => {
   assert.equal(easeOutCubic(0), 0)
   assert.equal(easeOutCubic(1), 1)
   assert.ok(easeOutCubic(0.5) > 0.8)
+})
+
+test('wheelLabel keeps short names on one line at full size', () => {
+  assert.deepEqual(wheelLabel('Disco'), { lines: ['Disco'], size: 17 })
+})
+
+test('wheelLabel splits long names at the most even word break and shrinks them', () => {
+  const l = wheelLabel('The Boogie Wonderland Crew')
+  assert.deepEqual(l.lines, ['The Boogie', 'Wonderland Crew'])
+  assert.ok(l.size < 17 && l.size >= 6.5)
+})
+
+test('wheelLabel never goes below the readable minimum', () => {
+  assert.equal(wheelLabel('x'.repeat(40)).size, 6.5)
 })

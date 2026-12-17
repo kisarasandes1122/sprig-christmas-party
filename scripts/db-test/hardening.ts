@@ -109,15 +109,15 @@ try {
 
   const r = await one<{ r: { matches: number; photos: number; attendees: number } }>('select public.admin_reset_event($1, $2) as r', [TEST_PIN, 'RESET EVENT DATA'])
   assert(r.r.matches === 10 && r.r.photos === 3 && r.r.attendees === 4, `reset counts ${JSON.stringify(r.r)}`)
-  const left = (await c.query<{ name: string; team_id: number; is_leader: boolean }>('select name, team_id, is_leader from public.attendees')).rows
-  assert(left.length === 5 && left.every((a) => a.is_leader && a.team_id), 'only the 5 leaders remain, on their teams')
+  const left = (await c.query('select 1 from public.attendees')).rows
+  assert(left.length === 0, 'every guest removed (leaders are chosen on the day, so none are kept)')
   assert((await one<{ n: number }>('select count(*)::int as n from public.teams')).n === 5, 'teams kept')
   assert((await db.admin.query("select 1 from public.settings where key = 'admin_pin_hash'")).rowCount === 1, 'PIN kept')
 
   const objects = (await c.query<{ name: string; in_use: boolean }>('select * from public.admin_list_storage_objects($1)', [TEST_PIN])).rows
   assert(objects.length === 7 && objects.every((o) => !o.in_use), `objects listed as orphans: ${objects.length}`)
   for (const o of objects) assert((await deleteObject(o.name)) === 1, `purge ${o.name}`)
-  console.log('PASS  reset needs PIN + phrase, keeps teams/leaders/PIN, and lets only orphan files be purged in the window')
+  console.log('PASS  reset needs PIN + phrase, keeps teams and the PIN, removes every guest, and lets only orphan files be purged in the window')
 
   await putObject(`originals/${randomUUID()}.jpg`)
   await c.query('select public.admin_end_photo_purge($1)', [TEST_PIN])

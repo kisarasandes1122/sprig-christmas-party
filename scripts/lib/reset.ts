@@ -39,6 +39,6 @@ export async function resetEvent(db: Db, pin: string, rosterNames: string[], log
     photos: p.count ?? -1,
     files: purge.left,
   }
-  const clean = after.leaders === 5 && after.guestsWithTeam === 0 && after.matches === 0 && after.photos === 0 && after.files === 0
+  const clean = after.leaders === 0 && after.guestsWithTeam === 0 && after.matches === 0 && after.photos === 0 && after.files === 0
   return { wiped, filesDeleted: purge.removed, imported, after, clean }
 }

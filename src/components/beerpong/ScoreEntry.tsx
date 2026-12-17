@@ -14,7 +14,7 @@ type Props = {
 }
 
 function Stepper({ team, value, max, onChange }: { team?: Team; value: number; max: number; onChange: (v: number) => void }) {
-  const label = team ? `Team ${team.leader}` : 'TBD'
+  const label = team ? team.name : 'TBD'
   const btn =
     'grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-navy bg-white text-3xl font-black shadow-[3px_3px_0_0_var(--color-navy)] active:translate-y-0.5 active:shadow-none disabled:opacity-40'
   return (

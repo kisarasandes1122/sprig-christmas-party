@@ -6,8 +6,9 @@
  *   npm run reset:event -- --no-roster     # wipe only
  *
  * Deletes: every match and result, every photo (rows AND files in storage),
- * every guest who isn't a team leader. Keeps: the 5 teams, their leaders
- * (back on their own team), and the admin PIN. Then imports roster.csv.
+ * every guest (leaders are chosen on the day, so none are kept). Keeps: the 5
+ * teams with their names, and the admin PIN. Then imports roster.csv, which
+ * must list everyone.
  *
  * Safe by design: the database refuses without the admin PIN and the exact
  * phrase, and photo files can only be deleted during the 15-minute window the
@@ -33,13 +34,13 @@ async function main() {
   if (!(await rpc<boolean>(db, 'verify_admin_pin', { pin }))) throw new Error('That PIN is wrong. Nothing was changed.')
 
   const [{ count: people }, { count: matches }, allPhotos] = await Promise.all([
-    db.from('attendees').select('*', { count: 'exact', head: true }).eq('is_leader', false),
+    db.from('attendees').select('*', { count: 'exact', head: true }),
     db.from('matches').select('*', { count: 'exact', head: true }),
     rpc<unknown[]>(db, 'admin_list_photos', { p_pin: pin }), // includes hidden ones
   ])
   const files = await listStorage(db, pin)
   console.log(`\nProject: ${process.env.VITE_SUPABASE_URL}`)
-  console.log(`About to delete: ${people} guests (leaders stay), ${matches} matches, ${allPhotos.length} photos, ${files.length} files (${mb(files.reduce((s, f) => s + f.bytes, 0))}).`)
+  console.log(`About to delete: ${people} guests, ${matches} matches, ${allPhotos.length} photos, ${files.length} files (${mb(files.reduce((s, f) => s + f.bytes, 0))}).`)
   if (withRoster) console.log(`Then import ${names.length} names from ${rosterFile}.`)
   if (!(await confirmPhrase('This cannot be undone.', 'RESET'))) {
     console.log('Cancelled. Nothing was changed.')
@@ -48,7 +49,7 @@ async function main() {
 
   const r = await resetEvent(db, pin, names)
   const { after } = r
-  console.log(`\nNow: ${after.guests} guests waiting for a team, ${after.leaders} leaders, ${after.matches} matches, ${after.photos} photos, ${after.files} files.`)
+  console.log(`\nNow: ${after.guests} guests waiting for a team, ${after.matches} matches, ${after.photos} photos, ${after.files} files.`)
   if (!r.clean) {
     console.error('Something is left over. Run this again, or check the Supabase dashboard.')
     process.exit(1)

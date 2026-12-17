@@ -73,7 +73,7 @@ export function StandingsTable({ standings, teams, groupDone }: { standings: Sta
                 <td className="py-2.5 pr-2">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="h-4 w-4 shrink-0 rounded-full border-2 border-navy" style={{ background: t?.color }} aria-hidden="true" />
-                    <span className="font-bold">Team {t?.leader}</span>
+                    <span className="font-bold">{t?.name}</span>
                     {leader && <span aria-label="leader">👑</span>}
                     {groupDone && s.tied && s.rank <= 2 && (
                       <span className="label rounded-full bg-[#D99A00] px-2 py-0.5 text-[0.5625rem] text-navy">Tie: admin decides</span>
@@ -114,7 +114,7 @@ export function FinalCard({ final, standings, teams }: { final: Match | null; st
             The Final
           </h2>
           <p className="font-display text-2xl leading-tight font-black italic">
-            {champion ? `Team ${teams.get(champion)?.leader} are champions!` : final ? '1st vs 2nd, winner takes all' : 'Top two teams after the group stage'}
+            {champion ? `${teams.get(champion)?.name} are champions!` : final ? '1st vs 2nd, winner takes all' : 'Top two teams after the group stage'}
           </p>
         </div>
       </div>
@@ -148,7 +148,7 @@ export function FinalCard({ final, standings, teams }: { final: Match | null; st
               ? 'What a game. 🏆'
               : 'Table 1, coming up after the group stage.'
           : leaderNow
-            ? `If it ended now: Team ${leaderNow.leader} would be top seed.`
+            ? `If it ended now: ${leaderNow.name} would be top seed.`
             : 'The Final appears once all 10 group games are done.'}
       </p>
     </section>
@@ -186,7 +186,7 @@ export function ChampionsOverlay({ team, attendees, onClose }: { team: Team; att
           </ChromeText>
         </h2>
         <p className="mt-4 inline-block rounded-full border-2 border-white px-5 py-2 font-display text-3xl font-black italic" style={{ background: team.color, color: inkOn(team.color) }}>
-          Team {team.leader}
+          {team.name}
         </p>
         <p className="label mt-2 text-xs text-silver">{team.name}</p>
         <ul className="mt-5 flex flex-wrap justify-center gap-2" aria-label="Winning team">

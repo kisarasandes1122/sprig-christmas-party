@@ -8,7 +8,7 @@
  *  3. Beer pong: schedule, all 10 group games scored, standings checked
  *     against an independent count, the Final, the champions
  *  4. 300 photos: 30 phones x 10 photos at once; one hidden and checked
- *  5. Reset again: only the real roster and leaders remain, no files left
+ *  5. Reset again: only the real roster remains, no files left
  *
  * WIPES ALL EVENT DATA (twice). Run it before the party, never during.
  */
@@ -48,7 +48,7 @@ async function main() {
 
   console.log('\n== 1. Reset and load the roster ==')
   const first = await resetEvent(db, pin, roster)
-  check('starts clean with the roster', first.clean, `${first.after.guests} roster guests, ${first.after.leaders} leaders`)
+  check('starts clean with the roster', first.clean, `${first.after.guests} roster guests`)
 
   console.log(`\n== 2. ${GUESTS} guests check in ==`)
   const names = Array.from({ length: GUESTS }, (_, i) => `Dry run guest ${String(i + 1).padStart(2, '0')}`)
@@ -124,9 +124,9 @@ async function main() {
   console.log('\n== 5. Reset to the real roster ==')
   const last = await resetEvent(db, pin, roster)
   const { data: left } = await db.from('attendees').select('name, is_leader')
-  const extra = (left ?? []).filter((a) => !a.is_leader && !roster.some((n) => n.toLowerCase() === a.name.toLowerCase()))
+  const extra = (left ?? []).filter((a) => !roster.some((n) => n.toLowerCase() === a.name.toLowerCase()))
   check('clean again: no matches, photos or files; nobody has a team', last.clean, JSON.stringify(last.after))
-  check('only the real roster and the 5 leaders remain', extra.length === 0 && last.after.leaders === 5, extra.length ? `unexpected: ${extra.map((e) => e.name).slice(0, 5).join(', ')}` : `${last.after.guests} roster guests`)
+  check('only the real roster remains', extra.length === 0 && last.after.leaders === 0, extra.length ? `unexpected: ${extra.map((e) => e.name).slice(0, 5).join(', ')}` : `${last.after.guests} roster guests`)
 
   console.log(`\nDry run took ${((Date.now() - t0) / 60000).toFixed(1)} min.`)
   if (failures) {

@@ -14,7 +14,7 @@ export default function BeerPongPage() {
   // Projector view only (/beer-pong?mode=screen): normal size everywhere else.
   const [params] = useSearchParams()
   useBigScreen(params.get('mode') === 'screen')
-  const { status, data, error, live, reload } = useLiveQuery(fetchBeerPong, ['matches'])
+  const { status, data, error, live, reload } = useLiveQuery(fetchBeerPong, ['matches', 'teams'])
   const teams = useMemo(() => new Map((data?.teams ?? []).map((t) => [t.id, t])), [data?.teams])
   const matches = useMemo(() => data?.matches ?? [], [data?.matches])
   const rounds = useMemo(() => groupRounds(data?.teams ?? [], matches), [data?.teams, matches])
@@ -80,7 +80,7 @@ export default function BeerPongPage() {
                         <h3 id={`round-${r.round}`} className="label text-electric-ink">
                           Round {r.round}
                         </h3>
-                        {r.bye != null && <p className="text-xs text-navy/80">Bye: Team {teams.get(r.bye)?.leader}</p>}
+                        {r.bye != null && <p className="text-xs text-navy/80">Bye: {teams.get(r.bye)?.name}</p>}
                       </div>
                       <div className="mt-2 grid gap-3 sm:grid-cols-2">
                         {r.matches.map((m) => (

@@ -9,7 +9,8 @@ export type MatchStatus = 'scheduled' | 'live' | 'done'
 export type Team = {
   id: number
   name: string
-  leader: string
+  /** Unused since 0012: the leader is the member with is_leader. */
+  leader: string | null
   color: string
   sort_order: number
 }
@@ -103,6 +104,8 @@ export type Database = {
       admin_unassign: { Args: { p_pin: string; p_attendee_id: string }; Returns: Attendee }
       admin_reset_teams: { Args: { p_pin: string }; Returns: number }
       admin_remove_attendee: { Args: { p_pin: string; p_attendee_id: string }; Returns: boolean }
+      admin_rename_team: { Args: { p_pin: string; p_team_id: number; p_name: string }; Returns: Team }
+      admin_set_leader: { Args: { p_pin: string; p_team_id: number; p_attendee_id: string | null }; Returns: boolean }
       beer_pong_standings: { Args: Record<string, never>; Returns: Standing[] }
       generate_group_schedule: { Args: { p_pin: string; p_force?: boolean }; Returns: number }
       set_match_status: { Args: { p_pin: string; p_match_id: string; p_status: MatchStatus }; Returns: Match }

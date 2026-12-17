@@ -1,7 +1,7 @@
 /**
  * Balance simulation on a real (embedded) Postgres running our migrations.
  *
- * For every total headcount N = 20..30 (5 leaders + N-5 guests), 200 runs:
+ * For every total headcount N = 20..30 (everyone, leaders included, is randomised), 200 runs:
  * guests check in in random order via assign_team (as the anon role, like the
  * kiosk). After EVERY check-in, max team size - min team size must be <= 1.
  * Also checks the acceptance splits and the "spin twice" rule.
@@ -57,9 +57,9 @@ try {
   for (let total = 20; total <= 30; total++) {
     const tally = new Map<string, number>()
     for (let run = 0; run < RUNS; run++) {
-      const ids = shuffle(await resetWithGuests(c, total - 5))
+      const ids = shuffle(await resetWithGuests(c, total))
       const start = await teamCounts(c)
-      assert(start.every((n) => n === 1), `run starts at 1/1/1/1/1, got ${start}`)
+      assert(start.every((n) => n === 0), `run starts at 0/0/0/0/0, got ${start}`)
       for (const id of ids) {
         const { rows } = await c.query('select public.assign_team($1, $2) as r', [TEST_PIN, id])
         const r = rows[0].r as { team: { id: number }; eligible_team_ids: number[]; counts_before: Record<string, number> }

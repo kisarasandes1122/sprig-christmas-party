@@ -54,7 +54,7 @@ export function AdminBeerPong({ pin, lock }: Props) {
     }
   }
 
-  const name = (id: number | null) => (id != null ? `Team ${teams.get(id)?.leader}` : 'TBD')
+  const name = (id: number | null) => (id != null ? `${teams.get(id)?.name}` : 'TBD')
 
   async function saveScore(m: Match, a: number, b: number, overtime: boolean) {
     const ok = await run(m.id, () => recordResult(pin, m.id, a, b, overtime), `Saved: ${name(m.team_a)} ${a} – ${b} ${name(m.team_b)}.`)
@@ -143,7 +143,7 @@ export function AdminBeerPong({ pin, lock }: Props) {
                     <option value="">{i === 0 ? 'Finalist (table side A)' : 'Finalist (side B)'}</option>
                     {tiedTeams.map((t) => (
                       <option key={t.id} value={t.id}>
-                        Team {t.leader}
+                        {t.name}
                       </option>
                     ))}
                   </select>

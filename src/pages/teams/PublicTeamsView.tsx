@@ -72,7 +72,7 @@ export default function PublicTeamsView() {
                       <span className="font-bold">{a.name}</span>
                       {t ? (
                         <span className="ml-auto rounded-full px-3 py-0.5 text-sm font-bold" style={{ background: t.color, color: inkOn(t.color) }}>
-                          Team {t.leader} · {t.name}
+                          {t.name}
                         </span>
                       ) : (
                         <span className="ml-auto text-sm text-navy/80">Not checked in yet: spin the wheel at the door!</span>

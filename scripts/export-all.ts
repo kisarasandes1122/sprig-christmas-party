@@ -51,12 +51,13 @@ async function main() {
     rpc<Photo[]>(db, 'admin_list_photos', { p_pin: pin }),
   ])
   const team = new Map(teams.map((t) => [t.id, t]))
-  const teamName = (id: number | null) => (id == null ? '' : `Team ${team.get(id)?.leader} (${team.get(id)?.name})`)
+  const teamName = (id: number | null) => (id == null ? '' : (team.get(id)?.name ?? ''))
+  const leaderName = (id: number) => attendees.find((a) => a.team_id === id && a.is_leader)?.name ?? ''
 
   await mkdir(join(out, 'photos', 'hidden'), { recursive: true })
   await writeFile(
     join(out, 'teams.csv'),
-    csv(['Team', 'Leader', 'Colour', 'Members'], teams.map((t) => [t.name, t.leader, t.color, attendees.filter((a) => a.team_id === t.id).length])),
+    csv(['Team', 'Leader', 'Colour', 'Members'], teams.map((t) => [t.name, leaderName(t.id), t.color, attendees.filter((a) => a.team_id === t.id).length])),
   )
   await writeFile(
     join(out, 'attendees.csv'),

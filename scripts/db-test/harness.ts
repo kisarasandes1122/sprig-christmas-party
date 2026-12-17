@@ -81,7 +81,7 @@ export async function startTestDb(port = 54000 + Math.floor(Math.random() * 1000
   }
 }
 
-/** Current headcount per team id (leaders included). */
+/** Current headcount per team id. */
 export async function teamCounts(c: pg.Client): Promise<number[]> {
   const { rows } = await c.query<{ member_count: number }>('select member_count from public.team_counts order by team_id')
   return rows.map((r) => r.member_count)
@@ -100,7 +100,7 @@ export function shuffle<T>(xs: T[]): T[] {
   return a
 }
 
-/** Wipe everyone but the leaders, then add `n` unassigned guests. Returns their ids. */
+/** Wipe every guest, then add `n` unassigned guests. Returns their ids. */
 export async function resetWithGuests(c: pg.Client, n: number, prefix = 'Guest'): Promise<string[]> {
   await c.query('select public.admin_reset_teams($1)', [TEST_PIN])
   const existing = await c.query<{ id: string }>('select id from public.attendees where not is_leader')

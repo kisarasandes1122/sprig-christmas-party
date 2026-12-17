@@ -3,15 +3,17 @@ import { Link } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useTeamsLive } from '../../hooks/useTeamsLive'
-import { inkOn } from '../../lib/color'
-import type { Attendee } from '../../lib/database.types'
+import type { Attendee, Team } from '../../lib/database.types'
 import { byName, matchesName } from '../../lib/search'
 import {
   addAttendees,
   countByTeam,
   reassign,
+  membersOf,
   removeAttendee,
+  renameTeam,
   resetTeams,
+  setLeader,
   toApiError,
   unassign,
 } from '../../lib/teamsApi'
@@ -32,7 +34,7 @@ export function AdminTeams({ pin, lock }: Props) {
   const counts = useMemo(() => countByTeam(teams, attendees), [teams, attendees])
   const sizes = [...counts.values()]
   const spread = sizes.length ? Math.max(...sizes) - Math.min(...sizes) : 0
-  const assignedGuests = attendees.filter((a) => !a.is_leader && a.team_id != null).length
+  const assignedGuests = attendees.filter((a) => a.team_id != null).length
   const rows = useMemo(() => attendees.filter((a) => matchesName(a.name, filter)).sort(byName), [attendees, filter])
 
   /** Run a PIN-protected action with consistent error handling. */
@@ -76,7 +78,7 @@ export function AdminTeams({ pin, lock }: Props) {
         data.upsertLocal(row)
         return row
       },
-      () => (team ? `${a.name} moved to Team ${team.leader}.` : `${a.name} no longer has a team.`),
+      () => (team ? `${a.name} moved to ${team.name}.` : `${a.name} no longer has a team.`),
     )
     setRowBusy(null)
   }
@@ -100,7 +102,7 @@ export function AdminTeams({ pin, lock }: Props) {
     setBusy(true)
     const ok = await run(
       () => resetTeams(pin),
-      (n) => `Reset done: ${n} ${n === 1 ? 'person' : 'people'} cleared. Leaders kept their teams.`,
+      (n) => `Reset done: ${n} ${n === 1 ? 'person' : 'people'} cleared, leaders too.`,
     )
     if (ok) await data.reload()
     setBusy(false)
@@ -137,13 +139,41 @@ export function AdminTeams({ pin, lock }: Props) {
       {/* Summary */}
       <section aria-labelledby="summary-title" className="card">
         <h3 id="summary-title" className="label text-electric-ink">
-          Team sizes
+          Teams, names and leaders
         </h3>
-        <ul className="mt-3 flex flex-wrap gap-2">
+        <p className="mt-1 text-sm text-navy/80">
+          Rename a team any time. Once a team has picked its leader, choose them here; it shows on every screen.
+        </p>
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">
           {teams.map((t) => (
-            <li key={t.id} className="rounded-full border-2 border-navy px-3 py-1 text-sm font-bold" style={{ background: t.color, color: inkOn(t.color) }}>
-              {t.leader}: {counts.get(t.id) ?? 0}
-            </li>
+            <TeamEditor
+              key={t.id}
+              team={t}
+              members={membersOf(t, attendees)}
+              count={counts.get(t.id) ?? 0}
+              onRename={(name) =>
+                run(
+                  async () => {
+                    const row = await renameTeam(pin, t.id, name)
+                    await data.reload()
+                    return row
+                  },
+                  (row) => `Renamed to ${row.name}.`,
+                )
+              }
+              onLeader={(id) =>
+                run(
+                  async () => {
+                    await setLeader(pin, t.id, id)
+                    await data.reload()
+                  },
+                  () => {
+                    const who = attendees.find((a) => a.id === id)
+                    return who ? `${who.name} is now leader of ${t.name}.` : `${t.name} has no leader now.`
+                  },
+                )
+              }
+            />
           ))}
         </ul>
         <p className="mt-3 text-sm">
@@ -223,14 +253,14 @@ export function AdminTeams({ pin, lock }: Props) {
                     <select
                       id={`team-${a.id}`}
                       value={a.team_id ?? ''}
-                      disabled={a.is_leader || rowBusy === a.id}
+                      disabled={rowBusy === a.id}
                       onChange={(e) => void changeTeam(a, e.target.value)}
                       className="rounded-lg border-2 border-navy bg-white px-2 py-1 disabled:opacity-60"
                     >
                       <option value="">No team</option>
                       {teams.map((t) => (
                         <option key={t.id} value={t.id}>
-                          Team {t.leader}
+                          {t.name}
                         </option>
                       ))}
                     </select>
@@ -239,15 +269,13 @@ export function AdminTeams({ pin, lock }: Props) {
                     {a.checked_in_at ? new Date(a.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–'}
                   </td>
                   <td className="py-2 text-right">
-                    {!a.is_leader && (
-                      <button
-                        type="button"
-                        onClick={() => setToRemove(a)}
-                        className="rounded-lg px-2 py-1 font-semibold text-[#8A0F4B] underline underline-offset-2 hover:bg-[#B01560]/10"
-                      >
-                        Remove<span className="sr-only"> {a.name}</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setToRemove(a)}
+                      className="rounded-lg px-2 py-1 font-semibold text-[#8A0F4B] underline underline-offset-2 hover:bg-[#B01560]/10"
+                    >
+                      Remove<span className="sr-only"> {a.name}</span>
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -262,7 +290,7 @@ export function AdminTeams({ pin, lock }: Props) {
           Reset all assignments
         </h3>
         <p className="mt-2 text-sm text-navy/80">
-          Clears every guest&apos;s team and check-in time. Leaders stay on their teams. Use this after a rehearsal.
+          Clears everyone&apos;s team, check-in time and leader role. Team names stay. Use this after a rehearsal.
         </p>
         <Button className="mt-3 bg-[#B01560] hover:bg-navy" onClick={() => setConfirmReset(true)}>
           Reset teams…
@@ -277,8 +305,8 @@ export function AdminTeams({ pin, lock }: Props) {
         onConfirm={() => void doReset()}
         onCancel={() => setConfirmReset(false)}
       >
-        This clears the team of all {assignedGuests} assigned guests so everyone can spin again. Leaders stay on their
-        teams. It can&apos;t be undone.
+        This clears the team of all {assignedGuests} assigned guests, and every leader, so everyone can spin again. Team
+        names stay. It can&apos;t be undone.
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -292,5 +320,84 @@ export function AdminTeams({ pin, lock }: Props) {
         They&apos;ll disappear from the roster and their team. You can add them again later.
       </ConfirmDialog>
     </div>
+  )
+}
+
+type EditorProps = {
+  team: Team
+  members: Attendee[]
+  count: number
+  onRename: (name: string) => Promise<boolean>
+  onLeader: (attendeeId: string | null) => Promise<boolean>
+}
+
+/** One team's name field and leader picker. */
+function TeamEditor({ team, members, count, onRename, onLeader }: EditorProps) {
+  const [name, setName] = useState(team.name)
+  const [saving, setSaving] = useState(false)
+  const [editedFrom, setEditedFrom] = useState(team.name)
+  // Follow renames made elsewhere unless this field has unsaved typing.
+  if (team.name !== editedFrom) {
+    setEditedFrom(team.name)
+    if (name === editedFrom) setName(team.name)
+  }
+  const leader = members.find((m) => m.is_leader)
+  const dirty = name.trim() !== team.name
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!dirty || !name.trim()) return
+    setSaving(true)
+    await onRename(name)
+    setSaving(false)
+  }
+
+  async function pick(value: string) {
+    setSaving(true)
+    await onLeader(value || null)
+    setSaving(false)
+  }
+
+  return (
+    <li className="rounded-2xl border-2 border-navy p-3">
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border-2 border-navy" style={{ background: team.color }} />
+        <span className="label text-[10px] text-navy/70">
+          {count} {count === 1 ? 'member' : 'members'}
+        </span>
+      </div>
+      <form onSubmit={save} className="mt-2 flex gap-2">
+        <label htmlFor={`team-name-${team.id}`} className="sr-only">
+          Name of team {team.id}
+        </label>
+        <input
+          id={`team-name-${team.id}`}
+          value={name}
+          maxLength={40}
+          onChange={(e) => setName(e.target.value)}
+          className="min-w-0 flex-1 rounded-xl border-2 border-navy bg-cream px-3 py-2 font-bold"
+        />
+        <Button type="submit" variant="secondary" disabled={saving || !dirty || !name.trim()}>
+          Save
+        </Button>
+      </form>
+      <label htmlFor={`team-leader-${team.id}`} className="mt-3 block text-sm font-semibold">
+        Leader
+      </label>
+      <select
+        id={`team-leader-${team.id}`}
+        value={leader?.id ?? ''}
+        disabled={saving || members.length === 0}
+        onChange={(e) => void pick(e.target.value)}
+        className="mt-1 w-full rounded-lg border-2 border-navy bg-white px-2 py-2 disabled:opacity-60"
+      >
+        <option value="">{members.length ? 'Not chosen yet' : 'No members yet'}</option>
+        {members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+    </li>
   )
 }

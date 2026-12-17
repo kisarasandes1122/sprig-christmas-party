@@ -25,6 +25,8 @@ export const ADMIN_FUNCTIONS: { name: string; pinArg: string; args: Record<strin
   { name: 'admin_reset_event', pinArg: 'p_pin', args: { p_confirm: 'not the phrase' } },
   { name: 'admin_list_storage_objects', pinArg: 'p_pin', args: { p_after: '', p_limit: 1 } },
   { name: 'admin_end_photo_purge', pinArg: 'p_pin', args: {} },
+  { name: 'admin_rename_team', pinArg: 'p_pin', args: { p_team_id: 1, p_name: 'Hacked' } },
+  { name: 'admin_set_leader', pinArg: 'p_pin', args: { p_team_id: 1, p_attendee_id: null } },
 ]
 
 /** The error require_admin() raises (SQLSTATE 28P01). */

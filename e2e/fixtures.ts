@@ -4,8 +4,8 @@ import jpeg from 'jpeg-js'
 export const ADMIN_PIN = process.env.E2E_ADMIN_PIN ?? (process.env.E2E_BASE_URL ? '' : 'test-pin-1977')
 if (!ADMIN_PIN) throw new Error('Set E2E_ADMIN_PIN when testing a deployed site.')
 
-/** Leaders in team order (seed.sql). */
-export const LEADERS = ['Kaush', 'Chris', 'Sajith', 'Lihini', 'Salmi']
+/** Team names in team order (seed.sql). Tests that rename a team put the name back. */
+export const TEAMS = ['Disco Infernos', 'Funky Flares', 'Golden Grooves', 'Teal Fever', 'Silver Sequins']
 
 /**
  * Every test fails on an uncaught page error or a Content Security Policy

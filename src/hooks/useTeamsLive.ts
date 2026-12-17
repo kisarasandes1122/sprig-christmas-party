@@ -92,6 +92,8 @@ export function useTeamsLive(): TeamsLive {
             upsertLocal(p.new)
           }
         })
+        // Team renamed in Admin: refetch (rare, tiny).
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => void reload())
         .subscribe((state) => {
           const ok = state === 'SUBSCRIBED'
           setLive(ok)

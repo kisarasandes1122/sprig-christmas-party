@@ -1,7 +1,7 @@
 import { useImperativeHandle, useRef, type Ref } from 'react'
 import { inkOn } from '../../lib/color'
 import type { Team } from '../../lib/database.types'
-import { easeOutCubic, landingRotation, sliceDeg, spinDurationMs } from '../../lib/wheel'
+import { easeOutCubic, landingRotation, sliceDeg, spinDurationMs, wheelLabel } from '../../lib/wheel'
 
 export type TeamWheelHandle = {
   /**
@@ -20,6 +20,13 @@ type Props = {
 }
 
 const R = 100 // wheel radius in SVG units
+
+const labelCache = new Map<string, ReturnType<typeof wheelLabel>>()
+const label = (name: string) => {
+  let v = labelCache.get(name)
+  if (!v) labelCache.set(name, (v = wheelLabel(name)))
+  return v
+}
 const point = (deg: number, r: number) => {
   const a = (deg * Math.PI) / 180
   return `${(r * Math.sin(a)).toFixed(3)} ${(-r * Math.cos(a)).toFixed(3)}`
@@ -84,7 +91,7 @@ export function TeamWheel({ teams, full, ref, className = '' }: Props) {
       viewBox="-122 -128 244 250"
       className={`block h-auto w-full select-none ${className}`}
       role="img"
-      aria-label={`Team wheel: ${teams.map((t) => t.leader).join(', ')}`}
+      aria-label={`Team wheel: ${teams.map((t) => t.name).join(', ')}`}
       data-rotation="0"
     >
       <defs>
@@ -135,25 +142,19 @@ export function TeamWheel({ teams, full, ref, className = '' }: Props) {
               <path d={slicePath(i, n)} fill="url(#wheel-tiles)" />
               <g transform={`rotate(${centre})`}>
                 <text
-                  y={-R + 22}
-                  textAnchor="middle"
-                  fill={ink}
-                  fillOpacity={isFull ? 0.6 : 1}
-                  style={{ font: '700 6.4px Montserrat, sans-serif', letterSpacing: '0.18em', textTransform: 'uppercase' }}
-                >
-                  {t.name}
-                </text>
-                <text
-                  y={-R + 46}
                   textAnchor="middle"
                   fill={ink}
                   fillOpacity={isFull ? 0.55 : 1}
                   stroke={ink === '#FFFFFF' ? '#0B1F66' : 'none'}
                   strokeWidth="2.4"
                   paintOrder="stroke"
-                  style={{ font: 'italic 900 17px "Playfair Display", Georgia, serif' }}
+                  style={{ font: `italic 900 ${label(t.name).size}px "Playfair Display", Georgia, serif` }}
                 >
-                  {t.leader}
+                  {label(t.name).lines.map((line, k) => (
+                    <tspan key={k} x="0" y={-R + 30 + k * label(t.name).size * 1.05}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
                 {isFull && (
                   <text

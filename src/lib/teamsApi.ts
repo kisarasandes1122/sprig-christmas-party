@@ -100,6 +100,15 @@ export async function removeAttendee(pin: string, attendeeId: string): Promise<b
   return rpc((await getSupabase()).rpc('admin_remove_attendee', { p_pin: pin, p_attendee_id: attendeeId }))
 }
 
+export async function renameTeam(pin: string, teamId: number, name: string): Promise<Team> {
+  return rpc((await getSupabase()).rpc('admin_rename_team', { p_pin: pin, p_team_id: teamId, p_name: name }))
+}
+
+/** attendeeId null clears the team's leader. */
+export async function setLeader(pin: string, teamId: number, attendeeId: string | null): Promise<boolean> {
+  return rpc((await getSupabase()).rpc('admin_set_leader', { p_pin: pin, p_team_id: teamId, p_attendee_id: attendeeId }))
+}
+
 /* Helpers ------------------------------------------------------------- */
 
 export function countByTeam(teams: Team[], attendees: Attendee[]): Map<number, number> {
