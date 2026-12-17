@@ -153,8 +153,10 @@ Event: Friday 18 December 2026. Last updated: 15 December 2026.
 - [x] Reset clears votes and scores; nav: Home, Teams, Scores, Vote, Photos on phones
 - [x] DB tests (teams, vote, scores), verify:security, e2e (teams, vote, scores)
 
+- [x] 0015: "DELETE requires a WHERE clause" on Supabase (regenerate schedule, event reset) fixed; hardening test checks every function
+
 Acceptance (needs the real project):
-- [ ] Run `0012`, `0013`, `0014` in the SQL Editor, then deploy straight away (between the two, the old site shows teams without leaders)
+- [ ] Run `0012`, `0013`, `0014`, `0015` in the SQL Editor, then deploy straight away (between the two, the old site shows teams without leaders)
 - [ ] Rename the 5 teams in Admin → Teams
 - [ ] Add the 5 old leaders to `roster.csv`, then `npm run reset:event -- roster.csv` (it now removes every guest)
 - [ ] `npm run verify:security`

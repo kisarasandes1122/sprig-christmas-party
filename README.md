@@ -63,7 +63,9 @@ roster.csv                one name per line (sample placeholders)
 
 **Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to the highest number), then run `supabase/seed.sql`.
 
-Already set up before Phase 6? Run just the new files: `0012_team_names_leaders.sql`, `0013_outfit_vote.sql` and `0014_team_scores.sql`, in that order.
+Already set up before Phase 6? Run just the new files: `0012_team_names_leaders.sql`, `0013_outfit_vote.sql`, `0014_team_scores.sql` and `0015_safe_deletes.sql`, in that order.
+
+`0015` fixes "DELETE requires a WHERE clause" when regenerating the beer pong schedule or resetting the event: Supabase refuses a `DELETE` without `WHERE` coming through the API. `npm run test:db:hardening` now checks every function for this.
 
 Don't skip `0011_explicit_read_grants.sql`: newer Supabase projects no longer give the public role read access to new tables automatically. Without it the site shows "permission denied for table attendees" (and `401 Unauthorized` in the browser console).
 

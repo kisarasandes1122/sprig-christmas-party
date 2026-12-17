@@ -127,6 +127,21 @@ try {
   assert((await deleteObject(last.name)) === 0, 'expired window: nothing deletable')
   console.log('PASS  the purge window closes on request and by itself')
 
+  // Supabase refuses DELETE/UPDATE without WHERE when reached through the API
+  // (safe-update guard), which this local database doesn't have. Check the source.
+  const fns = (await db.admin.query(
+    `select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prolang = (select oid from pg_language where lanname = 'plpgsql')`,
+  )).rows as { proname: string; prosrc: string }[]
+  const unsafe: string[] = []
+  for (const f of fns) {
+    for (const stmt of f.prosrc.replace(/--[^\n]*/g, '').split(';')) {
+      const t = stmt.trim()
+      if (/^(delete\s+from|update\s+\S+\s+set)\b/i.test(t) && !/\bwhere\b/i.test(t)) unsafe.push(`${f.proname}: ${t.slice(0, 60)}`)
+    }
+  }
+  assert(unsafe.length === 0, `DELETE/UPDATE without WHERE (fails on Supabase): ${unsafe.join(' | ')}`)
+  console.log(`PASS  no function deletes or updates without WHERE (${fns.length} functions checked)`)
   console.log('All hardening checks passed.')
 } finally {
   await db.stop()
