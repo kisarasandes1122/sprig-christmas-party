@@ -38,7 +38,7 @@ src/
   lib/supabase.ts         getSupabase(): anon client, clear error if env is missing
   lib/database.types.ts   table/function types
 supabase/migrations/      0001..0006 numbered SQL migrations
-supabase/seed.sql         5 teams + leaders
+supabase/seed.sql         5 teams (names editable in Admin)
 scripts/                  seed-roster.ts, verify-security.ts
 roster.csv                one name per line (sample placeholders)
 ```
@@ -62,6 +62,8 @@ roster.csv                one name per line (sample placeholders)
 ### 2. Run the migrations
 
 **Option A, SQL Editor (simplest):** in the dashboard open **SQL Editor**, then paste and run each file in `supabase/migrations/` **in order** (`0001` to the highest number), then run `supabase/seed.sql`.
+
+Already set up before Phase 6? Run just the new files: `0012_team_names_leaders.sql`, `0013_outfit_vote.sql` and `0014_team_scores.sql`, in that order.
 
 Don't skip `0011_explicit_read_grants.sql`: newer Supabase projects no longer give the public role read access to new tables automatically. Without it the site shows "permission denied for table attendees" (and `401 Unauthorized` in the browser console).
 
@@ -110,7 +112,7 @@ Put one name per line in `roster.csv` (an optional `name` header line is skipped
 npm run seed:roster                 # or: npm run seed:roster -- path/to/other.csv
 ```
 
-It asks for the admin PIN (or reads `ADMIN_PIN` from the environment). Duplicates, including the 5 leaders, are skipped case-insensitively. Before committing a real roster, consider whether staff names should be in the repo.
+It asks for the admin PIN (or reads `ADMIN_PIN` from the environment). List **everyone**, the five team leaders too (leaders are chosen on the day, see Phase 6). Duplicates are skipped case-insensitively. Before committing a real roster, consider whether staff names should be in the repo.
 
 ### 7. Verify security
 
@@ -181,7 +183,7 @@ Env vars are baked in at build time, so **redeploy after changing them**. Then o
 
 ## Phase 3: Team divider
 
-At the entrance each guest spins a wheel of the five leaders. The **server picks the team**; the wheel only reveals it.
+At the entrance each guest spins a wheel of the five teams. The **server picks the team**; the wheel only reveals it. (Since Phase 6 everyone, the leaders too, spins; each team then picks its leader.)
 
 ### How balance works (`supabase/migrations/0007_team_assignment.sql`)
 
@@ -190,16 +192,16 @@ At the entrance each guest spins a wheel of the five leaders. The **server picks
 1. `require_admin(pin)`.
 2. `pg_advisory_xact_lock(7270001)`, so concurrent kiosks queue up one at a time. Every function that changes team membership takes the same lock.
 3. If the guest already has a team, it raises `already assigned` with the existing team id in `DETAIL`, so spinning twice never changes a team.
-4. Counts each team (leaders included).
+4. Counts each team.
 5. Picks at random among the teams with the **minimum** count.
 6. Sets `team_id` and `checked_in_at`, then returns the team, the eligible team ids and the counts.
 
-Teams start at 1/1/1/1/1 (the leaders). Each person only ever joins a smallest team, so sizes never differ by more than one, whatever the arrival order or final headcount: 25 guests gives 5/5/5/5/5, 27 gives 6/6/5/5/5, and 30 gives 6/6/6/6/6.
+Teams start empty. Each person only ever joins a smallest team, so sizes never differ by more than one, whatever the arrival order or final headcount: 25 guests gives 5/5/5/5/5, 27 gives 6/6/5/5/5, and 30 gives 6/6/6/6/6.
 
 Also in 0007, all PIN-protected and taking the same lock:
 - `add_walkin`: trims and collapses spaces, and rejects duplicate names regardless of capitals.
 - `admin_reassign` and `admin_unassign`.
-- `admin_reset_teams`: clears guests' teams and check-ins; leaders keep their teams.
+- `admin_reset_teams`: clears everyone's team, check-in and (since 0012) leader role.
 - `admin_remove_attendee`.
 - The `team_counts` view.
 
@@ -222,16 +224,16 @@ Tip for the entrance: open the kiosk on a tablet or laptop, unlock it, and add i
 
 ### Public teams page: `/teams`
 
-- Five team cards, with the leader first and members A to Z.
+- Five team cards with the team name, the leader once chosen ("Leader to be chosen" until then) and members A to Z.
 - "Find my team" search, the "23 of 28 checked in" progress line and the balance explainer.
 - Updates live through Supabase Realtime (`postgres_changes` on `attendees`). If the socket drops, it checks every 20 s and catches up on reconnect.
 
 ### Admin: `/admin`
 
 After the PIN:
-- Team sizes with a balance check.
+- Each team's name (editable) and leader picker, with a balance check.
 - Add names (one per line; duplicates skipped).
-- A roster with a team drop-down per person (move someone, or "No team" to unassign; leaders are locked).
+- A roster with a team drop-down per person (move someone, or "No team" to unassign; a leader who moves stops being leader).
 - Remove someone, with a confirm dialog.
 - **Reset teams**, with a confirm dialog, for after a rehearsal.
 
@@ -397,7 +399,7 @@ The event-day plan is in [`RUNBOOK.md`](RUNBOOK.md); the manual device checks ar
 Run it like the others (SQL Editor, in order). It adds:
 
 - **Name cleaning on the server:** HTML tags, control and zero-width characters stripped, whitespace collapsed. Guest names must be 1–60 characters after cleaning (anything over 1000 bytes is rejected before it's even parsed), and an import takes at most 500 names. Photo uploader names are cleaned the same way and cut to 40 characters. Check constraints stop any markup reaching the tables.
-- **`admin_reset_event`** (PIN + the confirmation phrase): deletes matches, photos and every guest, puts the 5 leaders back on their own teams, and keeps teams, settings and the PIN.
+- **`admin_reset_event`** (PIN + the confirmation phrase): deletes matches, photos and every guest (since 0014 also votes and scores, and closes voting), and keeps the teams with their names, the games and the PIN.
 - **Photo file purge window:** Supabase doesn't allow deleting Storage files with SQL, so the reset opens a 15-minute window in which the Storage API accepts deletes, **only for files no photo row uses** (hidden photos' files stay protected). The reset script closes the window when it's done; it also closes itself after 15 minutes.
 
 ### Tests
@@ -424,7 +426,7 @@ npm run dry-run                        # the whole day: reset, 30 guests spun, f
 ### Launch tools
 
 - **`npm run qr -- https://<site>`**: QR codes for `/photos`, `/teams` and the home page in `print/qr/` (SVG + 1600 px PNG, each decoded again to check it), and disco posters in `print/posters/`: A4 and A5 PDFs plus a PNG preview each ("Scan to add your photos 🪩", and so on). `print/` is git-ignored.
-- **`npm run reset:event [-- roster.csv] [--no-roster]`**: shows what will be deleted, asks for `RESET`, wipes guests, assignments, matches, photos **and their files**, re-imports the roster and checks that only the roster and the leaders are left. Without the right PIN nothing happens.
+- **`npm run reset:event [-- roster.csv] [--no-roster]`**: shows what will be deleted, asks for `RESET`, wipes guests, assignments, matches, photos **and their files**, re-imports the roster and checks that only the roster is left, with no teams or leaders. Without the right PIN nothing happens.
 - **`npm run export [-- folder]`**: `export/<date>/` with `teams.csv`, `attendees.csv`, `matches.csv`, `standings.csv`, `photos.csv` and `summary.json`, plus every original photo (hidden ones in `photos/hidden/`). Run it again to fetch only what's missing. CSV cells are protected against spreadsheet formula injection.
 - **Keep-alive** (`.github/workflows/keep-alive.yml`): every 3 days a GitHub Action makes one tiny read so the free project doesn't pause after 7 idle days. Add repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (Settings → Secrets and variables → Actions). It can also be run by hand (Actions → Keep Supabase awake → Run workflow). **If the project has paused anyway:** Supabase dashboard → the project → **Restore project** (a minute or two; data is kept). Disable the workflow after the event.
 
@@ -455,3 +457,34 @@ The build writes `dist/_headers`. On Netlify (not Cloudflare, which does SPA rou
 ### Big screens
 
 On wide landscape screens the kiosk and the beer-pong projector view (`/beer-pong?mode=screen`) size everything from the screen width (`html[data-big-screen]`, 1.4vw). Text then takes the same share of a projected image whatever the laptop's display scaling: at 1920×1080, guest names are 30 px, standings 24–40 px and labels at least 17 px. Phones and tablets are unchanged. Plain `/beer-pong` stays normal size, so it doesn't look zoomed in on guests' laptops.
+
+## Phase 6: Team names, outfit vote, team scoreboard
+
+### Teams (`supabase/migrations/0012_team_names_leaders.sql`)
+
+- Teams have **names the admin edits** (Admin → Teams; 1–40 characters, unique). Every screen shows the name: the wheel, the reveal, `/teams`, beer pong and the scoreboard. Renames reach open screens live (`teams` is on Realtime).
+- **Leaders are chosen on the day.** Everyone, the old leaders too, spins at the kiosk. Each team then picks a leader and the admin selects them in that team's **Leader** drop-down (`admin_set_leader`: the person must be on the team; one per team). A leader who moves team, is unassigned or removed stops being leader.
+- 0012 turns the pre-set leaders (Kaush, Chris, Sajith, Lihini, Salmi) into ordinary guests without a team. Re-running it keeps leaders chosen on the day.
+- `roster.csv` must list everyone; `reset:event` removes every guest.
+
+### Best outfit vote: `/vote` (`0013_outfit_vote.sql`)
+
+- Admin → **Voting**: tag each guest **Men** or **Women** (a filter shows who is still untagged), then set the status: **Closed** → **Open** → **Reveal winners**.
+- On `/vote` a guest finds their own name ("Who are you?", remembered on that phone), then taps one name per category. Voting for yourself is allowed; tapping someone else replaces the vote. Only checked-in guests can vote or be voted for, and only in their tagged category.
+- **Votes are private.** The `votes` table has no public access. `cast_vote` checks everything on the server (voting open, voter checked in, nominee checked in and in that category). `vote_public_state` returns the status and number of voters, and the winners (all of them on a tie) only after Reveal. The admin sees tallies and **who voted for whom**, and can delete a vote.
+- No logins, so someone could pick another person's name. The admin table shows every voter, so a suspicious vote can be spotted and deleted.
+- `/vote?mode=screen` shows the winners on the projector. The page checks the status every 10 s.
+
+### Team scores: `/scores` (`0014_team_scores.sql`)
+
+- Games: Guess the Link, Categories, GK Trivia, Bingo, Beer Pong (`games` table).
+- Admin → **Scores**: a grid of teams × games. Type the points (0–999) and press Enter or leave the box; ✓ shows it saved (`admin_set_score`). **Bingo** = the number of tasks the team crossed off. **Beer Pong** points are up to you; each cell shows the team's current tournament place as a hint.
+- `/scores` ranks teams by total (ties share a place), with a per-game table, live through Realtime. `/scores?mode=screen` is the projector view.
+- Navigation: the phone tab bar is Home, Teams, Scores, Vote, Photos; Beer Pong is linked from `/scores` (and in the desktop menu).
+
+### Tests
+
+- `npm run test:db:teams`, `test:db:vote` and `test:db:scores` (part of `npm run test:db`): rename and leader rules, the 0012 conversion, every vote rule, private votes, winners only after Reveal, ties, score bounds, and the reset. The PIN check covers all 24 admin functions.
+- `npm run verify:security` also checks that votes can't be read, that scores, votes and games can't be written directly, and that `cast_vote` refuses an unknown voter.
+- e2e: `teams.spec.ts` (rename + leader), `vote.spec.ts` (two phones, a self-vote, the admin view, Reveal), `scores.spec.ts` (live leaderboard).
+

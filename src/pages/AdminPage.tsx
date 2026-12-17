@@ -3,11 +3,15 @@ import { PageHeader } from '../components/PageHeader'
 import { PinGate } from '../components/PinGate'
 import { AdminBeerPong } from './admin/AdminBeerPong'
 import { AdminPhotos } from './admin/AdminPhotos'
+import { AdminScores } from './admin/AdminScores'
 import { AdminTeams } from './admin/AdminTeams'
+import { AdminVoting } from './admin/AdminVoting'
 
 const TABS = [
   { id: 'teams', label: 'Teams' },
+  { id: 'scores', label: 'Scores' },
   { id: 'beer-pong', label: 'Beer Pong' },
+  { id: 'voting', label: 'Voting' },
   { id: 'photos', label: 'Photos' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
@@ -29,7 +33,7 @@ export default function AdminPage() {
     <>
       <PageHeader eyebrow="Party control room" title="Admin" />
       <div className="mx-auto max-w-4xl px-5 pb-16">
-        <PinGate title="Admin" intro="Enter the admin PIN to manage teams, the tournament and photos.">
+        <PinGate title="Admin" intro="Enter the admin PIN to manage teams, scores, the tournament, voting and photos.">
           {(pin, lock) => (
             <>
               <div role="tablist" aria-label="Admin sections" className="mb-6 flex flex-wrap gap-2">
@@ -49,6 +53,8 @@ export default function AdminPage() {
               <div role="tabpanel" id={`panel-${tab}`}>
                 {tab === 'teams' && <AdminTeams pin={pin} lock={lock} />}
                 {tab === 'beer-pong' && <AdminBeerPong pin={pin} lock={lock} />}
+                {tab === 'scores' && <AdminScores pin={pin} lock={lock} />}
+                {tab === 'voting' && <AdminVoting pin={pin} lock={lock} />}
                 {tab === 'photos' && <AdminPhotos pin={pin} lock={lock} />}
               </div>
             </>

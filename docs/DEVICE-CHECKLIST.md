@@ -38,6 +38,9 @@ Stand **5 m** from the screen for each check.
 
 - [ ] Kiosk (`/teams?mode=kiosk`): guest names and "Find your name" readable; the wheel and the **SPIN** button fit without scrolling.
 - [ ] Beer pong (`/beer-pong?mode=screen`): team names, scores, and the standings numbers (P, W, L, +/−) readable; "Now playing / Up next" readable.
+- [ ] Scoreboard (`/scores?mode=screen`): all 5 teams fit on one screen; names and totals readable from the back.
+- [ ] Outfit winners (`/vote?mode=screen` after Reveal): both names readable.
+- [ ] Voting on a phone: find your name on `/vote`, vote in both categories, long names wrap.
 - [ ] Slideshow (`/photos?mode=slideshow`): photos fill the screen; uploader name and "Add yours" URL readable.
 - [ ] Try the laptop's display scaling at both 100% and 125/150% (Windows: Settings → Display → Scale). The kiosk and `/beer-pong?mode=screen` size their text from the screen width, so they should look the same.
 - [ ] Mirror vs extend: with **Duplicate** the laptop's own resolution is what's projected, so check at that resolution.

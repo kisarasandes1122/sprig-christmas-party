@@ -35,7 +35,7 @@ async function main() {
   check('anon can read 5 teams', !teams.error && teams.data?.length === 5, teams.error?.message ?? `${teams.data?.length} rows`)
   // Every table and view the site reads. A missing grant shows up as
   // "permission denied for table …" (migration 0011).
-  for (const table of ['attendees', 'matches', 'photos', 'team_counts'] as const) {
+  for (const table of ['attendees', 'matches', 'photos', 'team_counts', 'games', 'team_scores'] as const) {
     const r = await raw.from(table).select('*').limit(1)
     check(`anon can read ${table}`, !r.error, r.error?.message ?? '')
   }
@@ -43,11 +43,21 @@ async function main() {
   const settings = await raw.from('settings').select('*')
   check('anon cannot read settings', !!settings.error || settings.data?.length === 0, settings.error?.message ?? `${settings.data?.length} rows`)
 
+  const votes = await raw.from('votes').select('*')
+  check('anon cannot read votes (who voted for whom stays private)', !!votes.error || votes.data?.length === 0, votes.error?.message ?? `${votes.data?.length} rows`)
+
+  const state = await raw.rpc('vote_public_state')
+  const vs = state.data as { status?: string; winners?: unknown } | null
+  check('vote_public_state shows winners only after Reveal', !state.error && (vs?.status === 'revealed' || vs?.winners == null), state.error?.message ?? JSON.stringify(vs))
+
   console.log('\n-- Direct writes are blocked --')
   for (const [table, row] of [
     ['attendees', { name: `Intruder ${randomUUID().slice(0, 8)}` }],
     ['matches', { stage: 'group', round: 1, team_a: 1, team_b: 2 }],
     ['teams', { id: 99, name: 'Intruders', leader: 'Nobody', color: '#000000' }],
+    ['team_scores', { game_id: 'bingo', team_id: 1, points: 999 }],
+    ['votes', { category: 'men', voter_id: randomUUID(), nominee_id: randomUUID() }],
+    ['games', { id: 'cheating', name: 'Cheating' }],
   ] as const) {
     const res = await raw.from(table).insert(row)
     check(`anon cannot INSERT into ${table}`, !!res.error, res.error?.message ?? 'insert succeeded!')
@@ -113,6 +123,10 @@ async function main() {
     }
     check(`${f.name} rejects a wrong, empty and missing PIN`, bad.length === 0, bad.join('; '))
   }
+
+  // cast_vote is the one public write: it refuses an unknown voter whatever the status.
+  const fakeVote = await raw.rpc('cast_vote', { p_voter_id: randomUUID(), p_category: 'men', p_nominee_id: randomUUID() })
+  check('cast_vote refuses an unknown voter (or a closed vote)', !!fakeVote.error, fakeVote.error?.message ?? 'vote accepted!')
 
   const hugePin = await db.rpc('verify_admin_pin', { pin: 'x'.repeat(200_000) })
   check('a 200 KB PIN is refused without work', hugePin.data === false || !!hugePin.error, hugePin.error?.message ?? String(hugePin.data))

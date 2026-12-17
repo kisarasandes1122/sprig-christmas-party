@@ -28,6 +28,18 @@ export const TeamsIcon = ({ className }: IconProps) => (
   </svg>
 )
 
+export const ScoresIcon = ({ className }: IconProps) => (
+  <svg {...base} className={className}>
+    <path d="M4 20V13h4v7M10 20V8h4v12M16 20v-9h4v9M3 20h18" />
+  </svg>
+)
+
+export const VoteIcon = ({ className }: IconProps) => (
+  <svg {...base} className={className}>
+    <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" />
+  </svg>
+)
+
 export const PongIcon = ({ className }: IconProps) => (
   <svg {...base} className={className}>
     <path d="M6 9h12l-1.6 11H7.6z" />

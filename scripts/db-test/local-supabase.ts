@@ -8,7 +8,7 @@
  *   - Storage: POST /storage/v1/object/party-photos/<name> (raw body, RLS via
  *           storage.objects), GET /storage/v1/object/public/party-photos/<name>,
  *           DELETE /storage/v1/object/party-photos {prefixes} (remove, RLS applies)
- *   - Realtime: postgres_changes for attendees, matches and photos, plus
+ *   - Realtime: postgres_changes for attendees, matches, photos, teams and team_scores, plus
  *           broadcast relay, over WebSocket
  *
  * Lets you click through the kiosk / live teams page without a Supabase
@@ -33,7 +33,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import { startTestDb, TEST_PIN } from './harness'
 
 const PORT = Number(process.env.LOCAL_SUPABASE_PORT ?? 54321)
-const TABLES = new Set(['teams', 'attendees', 'matches', 'photos', 'team_counts', 'settings'])
+const TABLES = new Set(['teams', 'attendees', 'matches', 'photos', 'team_counts', 'settings', 'games', 'team_scores', 'votes'])
 const IDENT = /^[a-z_][a-z0-9_]*$/
 
 const SAMPLE_GUESTS = [
@@ -58,7 +58,7 @@ await db.admin.query(`
     perform pg_notify('local_rt', json_build_object(
       'table', TG_TABLE_NAME, 'type', TG_OP,
       'record', case when TG_OP <> 'DELETE' then to_jsonb(NEW) end,
-      'old_record', case when TG_OP <> 'INSERT' then jsonb_build_object('id', OLD.id) end)::text);
+      'old_record', case when TG_OP <> 'INSERT' then to_jsonb(OLD) end)::text);
     return null;
   end $$;
   create trigger _local_rt after insert or update or delete on public.attendees
@@ -66,6 +66,10 @@ await db.admin.query(`
   create trigger _local_rt after insert or update or delete on public.matches
     for each row execute function public._local_rt();
   create trigger _local_rt after insert or update or delete on public.photos
+    for each row execute function public._local_rt();
+  create trigger _local_rt after insert or update or delete on public.teams
+    for each row execute function public._local_rt();
+  create trigger _local_rt after insert or update or delete on public.team_scores
     for each row execute function public._local_rt();
 `)
 await db.admin.query('listen local_rt')

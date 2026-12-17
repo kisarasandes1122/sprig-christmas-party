@@ -10,6 +10,8 @@ import { PhotosRoute } from './pages/photosRoute'
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const TeamsPage = lazy(() => import('./pages/TeamsPage'))
 const BeerPongPage = lazy(() => import('./pages/BeerPongPage'))
+const ScoresPage = lazy(() => import('./pages/ScoresPage'))
+const VotePage = lazy(() => import('./pages/VotePage'))
 
 // Full-height so the footer doesn't flash into view and then jump (layout shift).
 const fallback = <p className="label min-h-dvh p-10 text-center">Loading…</p>
@@ -33,6 +35,22 @@ export default function App() {
             element={
               <Suspense fallback={fallback}>
                 <BeerPongPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="scores"
+            element={
+              <Suspense fallback={fallback}>
+                <ScoresPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="vote"
+            element={
+              <Suspense fallback={fallback}>
+                <VotePage />
               </Suspense>
             }
           />

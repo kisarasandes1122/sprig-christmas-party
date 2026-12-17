@@ -23,7 +23,29 @@ export type Attendee = {
   is_walkin: boolean
   checked_in_at: string | null
   created_at: string
+  /** Best outfit category, tagged by the admin (0013). */
+  gender: Gender | null
 }
+
+export type Gender = 'men' | 'women'
+export type VoteStatus = 'closed' | 'open' | 'revealed'
+
+/** vote_public_state() (0013_outfit_vote.sql). Winners only once revealed; ties list everyone. */
+export type VotePublicState = {
+  status: VoteStatus
+  voters: number
+  winners: Partial<Record<Gender, { id: string; name: string; votes: number }[]>> | null
+}
+
+/** admin_vote_results() (0013_outfit_vote.sql). */
+export type VoteResults = {
+  status: VoteStatus
+  tallies: { category: Gender; nominee_id: string; name: string; votes: number }[]
+  votes: { id: string; category: Gender; voter_id: string; voter: string; nominee_id: string; nominee: string; updated_at: string }[]
+}
+
+export type Game = { id: string; name: string; sort_order: number }
+export type TeamScore = { game_id: string; team_id: number; points: number; updated_at: string }
 
 export type Match = {
   id: string
@@ -89,6 +111,8 @@ export type Database = {
       teams: Table<Team>
       attendees: Table<Attendee>
       matches: Table<Match>
+      games: Table<Game>
+      team_scores: Table<TeamScore>
       // Anon may insert only these columns (see 0002_rls_policies.sql).
       photos: Table<Photo, { path: string; thumb_path: string; uploader_name?: string | null; width?: number | null; height?: number | null }>
     }
@@ -106,6 +130,13 @@ export type Database = {
       admin_remove_attendee: { Args: { p_pin: string; p_attendee_id: string }; Returns: boolean }
       admin_rename_team: { Args: { p_pin: string; p_team_id: number; p_name: string }; Returns: Team }
       admin_set_leader: { Args: { p_pin: string; p_team_id: number; p_attendee_id: string | null }; Returns: boolean }
+      cast_vote: { Args: { p_voter_id: string; p_category: Gender; p_nominee_id: string }; Returns: { category: Gender; nominee_id: string } }
+      vote_public_state: { Args: Record<string, never>; Returns: VotePublicState }
+      admin_set_gender: { Args: { p_pin: string; p_attendee_id: string; p_gender: Gender | null }; Returns: Attendee }
+      admin_set_vote_status: { Args: { p_pin: string; p_status: VoteStatus }; Returns: VoteStatus }
+      admin_vote_results: { Args: { p_pin: string }; Returns: VoteResults }
+      admin_delete_vote: { Args: { p_pin: string; p_vote_id: string }; Returns: boolean }
+      admin_set_score: { Args: { p_pin: string; p_game_id: string; p_team_id: number; p_points: number }; Returns: TeamScore }
       beer_pong_standings: { Args: Record<string, never>; Returns: Standing[] }
       generate_group_schedule: { Args: { p_pin: string; p_force?: boolean }; Returns: number }
       set_match_status: { Args: { p_pin: string; p_match_id: string; p_status: MatchStatus }; Returns: Match }

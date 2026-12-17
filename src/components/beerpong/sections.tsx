@@ -188,7 +188,6 @@ export function ChampionsOverlay({ team, attendees, onClose }: { team: Team; att
         <p className="mt-4 inline-block rounded-full border-2 border-white px-5 py-2 font-display text-3xl font-black italic" style={{ background: team.color, color: inkOn(team.color) }}>
           {team.name}
         </p>
-        <p className="label mt-2 text-xs text-silver">{team.name}</p>
         <ul className="mt-5 flex flex-wrap justify-center gap-2" aria-label="Winning team">
           {members.map((m) => (
             <li key={m.id} className="rounded-full bg-white px-3 py-1 text-sm font-bold text-navy">

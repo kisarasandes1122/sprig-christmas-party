@@ -143,6 +143,22 @@ Event: Friday 18 December 2026. Last updated: 15 December 2026.
 - [ ] Add the GitHub secrets for the keep-alive workflow and run it once by hand
 - [ ] Work through `docs/DEVICE-CHECKLIST.md` (real HEIC photos, projector at 5 m, venue Wi-Fi)
 
+## Phase 6: Team names, outfit vote, team scoreboard
+
+- [x] 0012: editable team names, leaders chosen on the day (old leaders become guests), teams on Realtime
+- [x] Admin → Teams: name field + leader picker per team; team names everywhere (wheel wraps long names)
+- [x] 0013: Men/Women tags, private votes, `cast_vote` with server-side rules, reveal with ties
+- [x] `/vote` page (pick your name, vote per category, self-vote allowed, winners after Reveal) and Admin → Voting
+- [x] 0014: games + team scores, Realtime; `/scores` leaderboard (+ `?mode=screen`) and Admin → Scores grid
+- [x] Reset clears votes and scores; nav: Home, Teams, Scores, Vote, Photos on phones
+- [x] DB tests (teams, vote, scores), verify:security, e2e (teams, vote, scores)
+
+Acceptance (needs the real project):
+- [ ] Run `0012`, `0013`, `0014` in the SQL Editor, then deploy straight away (between the two, the old site shows teams without leaders)
+- [ ] Rename the 5 teams in Admin → Teams
+- [ ] Add the 5 old leaders to `roster.csv`, then `npm run reset:event -- roster.csv` (it now removes every guest)
+- [ ] `npm run verify:security`
+
 ## Notes for later phases
 - `settings` has no public read policy. If kiosk state must be public, add a narrow policy or a public function that returns only kiosk keys, never `admin_pin_hash`.
 - Hidden photos' files stay reachable by direct URL (public bucket). An admin delete function would be needed to remove them.

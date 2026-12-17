@@ -3,17 +3,22 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { EVENT } from '../config/event'
 import { OfflineBanner } from './ConnectionBanner'
 import { ErrorBoundary } from './ErrorBoundary'
-import { AdminIcon, HomeIcon, PhotosIcon, PongIcon, TeamsIcon } from './NavIcons'
+import { AdminIcon, HomeIcon, PhotosIcon, PongIcon, ScoresIcon, TeamsIcon, VoteIcon } from './NavIcons'
 import { Sparkle } from './Sparkle'
 
-type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }> }
+type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; mobile: boolean }
 
-/** Public sections. /admin stays out of the mobile tab bar on purpose. */
+/**
+ * Public sections. The mobile tab bar has room for 5: Beer Pong is reached from
+ * the Scores page there. /admin stays out of the mobile tab bar on purpose.
+ */
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Home', Icon: HomeIcon },
-  { to: '/teams', label: 'Teams', Icon: TeamsIcon },
-  { to: '/beer-pong', label: 'Beer Pong', Icon: PongIcon },
-  { to: '/photos', label: 'Photos', Icon: PhotosIcon },
+  { to: '/', label: 'Home', Icon: HomeIcon, mobile: true },
+  { to: '/teams', label: 'Teams', Icon: TeamsIcon, mobile: true },
+  { to: '/scores', label: 'Scores', Icon: ScoresIcon, mobile: true },
+  { to: '/beer-pong', label: 'Beer Pong', Icon: PongIcon, mobile: false },
+  { to: '/vote', label: 'Vote', Icon: VoteIcon, mobile: true },
+  { to: '/photos', label: 'Photos', Icon: PhotosIcon, mobile: true },
 ]
 
 function TopNav() {
@@ -26,13 +31,13 @@ function TopNav() {
           <span className="label text-navy">{EVENT.host} Xmas '26</span>
         </Link>
         <ul className="hidden items-center gap-1 md:flex">
-          {[...NAV_ITEMS, { to: '/admin', label: 'Admin', Icon: AdminIcon }].map(({ to, label }) => (
+          {[...NAV_ITEMS, { to: '/admin', label: 'Admin', Icon: AdminIcon, mobile: false }].map(({ to, label }) => (
             <li key={to}>
               <NavLink
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
-                  `label rounded-full px-4 py-2 transition-colors ${
+                  `label rounded-full px-2.5 py-2 transition-colors lg:px-4 ${
                     isActive ? 'bg-navy text-white' : 'text-navy hover:bg-white'
                   }`
                 }
@@ -53,8 +58,8 @@ function BottomNav() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-navy bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-4">
-        {NAV_ITEMS.map(({ to, label, Icon }) => (
+      <ul className="grid grid-cols-5">
+        {NAV_ITEMS.filter((i) => i.mobile).map(({ to, label, Icon }) => (
           <li key={to}>
             <NavLink
               to={to}

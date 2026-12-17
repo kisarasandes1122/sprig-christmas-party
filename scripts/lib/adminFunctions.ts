@@ -27,6 +27,11 @@ export const ADMIN_FUNCTIONS: { name: string; pinArg: string; args: Record<strin
   { name: 'admin_end_photo_purge', pinArg: 'p_pin', args: {} },
   { name: 'admin_rename_team', pinArg: 'p_pin', args: { p_team_id: 1, p_name: 'Hacked' } },
   { name: 'admin_set_leader', pinArg: 'p_pin', args: { p_team_id: 1, p_attendee_id: null } },
+  { name: 'admin_set_gender', pinArg: 'p_pin', args: { p_attendee_id: NIL, p_gender: 'men' } },
+  { name: 'admin_set_vote_status', pinArg: 'p_pin', args: { p_status: 'revealed' } },
+  { name: 'admin_vote_results', pinArg: 'p_pin', args: {} },
+  { name: 'admin_delete_vote', pinArg: 'p_pin', args: { p_vote_id: NIL } },
+  { name: 'admin_set_score', pinArg: 'p_pin', args: { p_game_id: 'bingo', p_team_id: 1, p_points: 999 } },
 ]
 
 /** The error require_admin() raises (SQLSTATE 28P01). */
